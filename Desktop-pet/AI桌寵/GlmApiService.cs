@@ -28,9 +28,12 @@ namespace SmartDesktopPet
     {
         private static readonly HttpClient _httpClient = new HttpClient();
 
+        private string _apiKey = "";
+
         public ApiConfig Config { get; private set; } = new ApiConfig();
 
-        public string ApiKey => Config.ApiKey;
+        public string ApiKey => _apiKey;
+        public bool HasApiKey => !string.IsNullOrEmpty(_apiKey);
         public string ApiUrl => Config.ApiUrl;
         public string TextModel => Config.TextModel;
         public string VisionModel => Config.VisionModel;
@@ -68,28 +71,82 @@ namespace SmartDesktopPet
                 SaveDefaultConfig(configPath);
             }
 
+            ResolveApiKey(configPath);
             UpdateAuthHeader();
+        }
+
+        /// <summary>
+        /// 按优先级解析 API Key：
+        /// 1. 环境变量 ZHIPU_API_KEY
+        /// 2. %APPDATA%\CongYuPet\apikey.dat（DPAPI 加密）
+        /// 3. 旧版 appsettings.json 明文（迁移到 DPAPI 后自动抹掉明文）
+        /// </summary>
+        private void ResolveApiKey(string configPath)
+        {
+            string? envKey = Environment.GetEnvironmentVariable("ZHIPU_API_KEY")?.Trim();
+            if (!string.IsNullOrEmpty(envKey))
+            {
+                _apiKey = envKey;
+                return;
+            }
+
+            string? storedKey = ApiKeyStore.Load();
+            if (!string.IsNullOrEmpty(storedKey))
+            {
+                _apiKey = storedKey;
+                return;
+            }
+
+            string legacyKey = Config.ApiKey?.Trim() ?? "";
+            if (!string.IsNullOrEmpty(legacyKey))
+            {
+                _apiKey = legacyKey;
+                if (ApiKeyStore.Save(legacyKey))
+                {
+                    Config.ApiKey = "";
+                    PersistConfig(configPath);
+                    System.Diagnostics.Debug.WriteLine("[ApiKey] 已把 appsettings.json 中的明文 Key 迁移到 DPAPI 加密存储");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 保存新的 API Key（加密写入 DPAPI 存储，并立即生效）
+        /// </summary>
+        public bool SetApiKey(string apiKey)
+        {
+            string trimmed = apiKey?.Trim() ?? "";
+            if (string.IsNullOrEmpty(trimmed)) return false;
+
+            bool saved = ApiKeyStore.Save(trimmed);
+            _apiKey = trimmed;
+            UpdateAuthHeader();
+            return saved;
         }
 
         private void UpdateAuthHeader()
         {
-            if (!string.IsNullOrEmpty(ApiKey))
-            {
-                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
-            }
+            _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(_apiKey)
+                ? null
+                : new AuthenticationHeaderValue("Bearer", _apiKey);
         }
 
         private void SaveDefaultConfig(string path)
         {
+            PersistConfig(path);
+        }
+
+        private void PersistConfig(string path)
+        {
             try
             {
-                var wrapper = new ApiConfigWrapper();
+                var wrapper = new ApiConfigWrapper { ZhipuApi = Config };
                 string json = JsonSerializer.Serialize(wrapper, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(path, json);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[建立預設 appsettings.json 失敗]: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[寫入 appsettings.json 失敗]: {ex.Message}");
             }
         }
 

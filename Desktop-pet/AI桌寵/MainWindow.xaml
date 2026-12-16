@@ -49,6 +49,7 @@
                     </MenuItem>
                     <Separator/>
                     <MenuItem x:Name="MenuShowFavorability" Header="查看好感度" Click="MenuShowFavorability_Click"/>
+                    <MenuItem x:Name="MenuSetApiKey" Header="🔑 设置 API Key" Click="MenuSetApiKey_Click"/>
                     <MenuItem x:Name="MenuTodo" Header="待辦事項小幫手" Click="MenuTodo_Click"/>
                     <MenuItem Header="❌ 關閉桌寵" Click="MenuClose_Click"/>
                 </ContextMenu>

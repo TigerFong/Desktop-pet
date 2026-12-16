@@ -77,7 +77,6 @@ namespace SmartDesktopPet
                 // 🌸 首次啟動會自動下載 Chromium（若已安裝就秒過）
                 PlaywrightBrowserService.EnsureBrowsersInstalled();
 
-                _glmService = new GlmApiService();
                 LoadFavorability();
                 CheckDailyCheckIn();
                 SetPetExpression(PetExpression.Normal);
@@ -85,6 +84,7 @@ namespace SmartDesktopPet
                 InitSystemMonitor();
                 InitTodoSystem();
                 LoadSystemPrompt();
+                EnsureApiKeyConfigured();
                 // 🌸 初始化 Whisper 語音服務（模型路徑請根據實際位置調整）
                 string modelPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ggml-small.bin");
                 if (File.Exists(modelPath))
@@ -1053,6 +1053,46 @@ namespace SmartDesktopPet
             }
             catch (Exception)
             {
+            }
+        }
+
+        private void EnsureApiKeyConfigured()
+        {
+            if (_glmService.HasApiKey) return;
+
+            var dialog = new ApiKeyWindow();
+            if (dialog.ShowDialog() == true)
+            {
+                if (_glmService.SetApiKey(dialog.ApiKey))
+                {
+                    SetPetExpression(PetExpression.Happy);
+                    ShowBubbleMessage("API Key 已经加密保存好了，本座可以开工啦。");
+                }
+                else
+                {
+                    SetPetExpression(PetExpression.Dislike);
+                    ShowBubbleMessage("API Key 已经生效，但加密保存失败了，下次启动还需要重新输入。");
+                }
+                return;
+            }
+
+            ShowBubbleMessage("还没有设置 API Key 呢，右键点本座可以随时补上。");
+        }
+
+        private void MenuSetApiKey_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new ApiKeyWindow(_glmService.ApiKey);
+            if (dialog.ShowDialog() != true) return;
+
+            if (_glmService.SetApiKey(dialog.ApiKey))
+            {
+                SetPetExpression(PetExpression.Happy);
+                ShowBubbleMessage("新的 API Key 已经加密保存好了。");
+            }
+            else
+            {
+                SetPetExpression(PetExpression.Dislike);
+                ShowBubbleMessage("API Key 已更新，但写入加密文件失败，下次启动需要重新输入。");
             }
         }
 

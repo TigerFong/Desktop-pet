@@ -60,25 +60,35 @@
 
 前往 [智譜 AI 開放平台](https://open.bigmodel.cn/) 註冊並生成 API Key。
 
-### 2. 配置 `appsettings.json`
+### 2. 配置 API Key
 
-在專案根目錄（或輸出目錄）建立 `appsettings.json`：
+推荐直接把 Key 交给程序保存：首次启动时会弹出输入框，保存后通过 Windows DPAPI（当前用户作用域）加密写入 `%APPDATA%\CongYuPet\apikey.dat`，不会以明文出现在项目目录里。也可以右键点击宠物 →「设置 API Key」随时更换。
+
+也可以使用环境变量（优先级最高，适合开发机临时覆盖）：
+
+```powershell
+setx ZHIPU_API_KEY "你的_API_Key"
+```
+
+`appsettings.json` 只保存非敏感配置（可从 `appsettings.example.json` 复制，文件已加入 `.gitignore`）：
 
 ```json
 {
   "ZhipuApi": {
-    "ApiKey": "你的_API_Key",
+    "ApiKey": "",
     "ApiUrl": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
-    "TextModel": "glm-4.7-flash",
-    "VisionModel": "glm-5.3-flash"
+    "TextModel": "glm-4.5-flash",
+    "VisionModel": "glm-4.6v-flash"
   }
 }
 ```
 
-> **模型更換說明**：只需修改 `TextModel` 與 `VisionModel` 欄位，不需更動任何程式碼。
+> **读取优先级**：环境变量 `ZHIPU_API_KEY` > `%APPDATA%\CongYuPet\apikey.dat`（DPAPI 加密）> `appsettings.json` 中的明文 `ApiKey`（仅兼容旧配置，启动时会自动迁移到 DPAPI 并抹掉明文）。
 >
-> - 文字模型推薦：`glm-4.7-flash`（輕量免費）、`glm-5.3`（旗艦最強）
-> - 視覺模型推薦：`glm-5.3-flash`（原生多模態）、`glm-5.3-flashx`（速度更快）
+> **模型更换说明**：只需修改 `TextModel` 与 `VisionModel` 字段，不需更动任何程式码。
+>
+> - 文字模型推荐：`glm-4.7-flash`（轻量免费）、`glm-5.3`（旗舰最强）
+> - 视觉模型推荐：`glm-5.3-flash`（原生多模态）、`glm-5.3-flashx`（速度更快）
 
 ### 3. 下載 Whisper 模型（可選）
 
