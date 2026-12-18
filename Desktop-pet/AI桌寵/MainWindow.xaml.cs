@@ -38,7 +38,9 @@ namespace SmartDesktopPet
         private bool _isMathMode = false;
 
         private bool _isDragging = false;
-        private WpfPoint _dragStartPoint; // 🌸 使用 WpfPoint 避免衝突
+        private System.Drawing.Point _dragStartCursor;
+        private double _dragStartLeft;
+        private double _dragStartTop;
         private SpeechRecognitionEngine? _speechRecognizer;
         private bool _isListening = false;
         private int _favorability = 0;
@@ -72,6 +74,11 @@ namespace SmartDesktopPet
         {
             InitializeComponent();
 
+            // 🌸 預設放在螢幕工作區右下角（避開工作列）
+            var workArea = SystemParameters.WorkArea;
+            this.Left = workArea.Right - this.Width - 16;
+            this.Top = workArea.Bottom - this.Height - 16;
+
             if (!DesignerProperties.GetIsInDesignMode(this))
             {
                 // 🌸 首次啟動會自動下載 Chromium（若已安裝就秒過）
@@ -80,6 +87,7 @@ namespace SmartDesktopPet
                 LoadFavorability();
                 CheckDailyCheckIn();
                 SetPetExpression(PetExpression.Normal);
+                InitPetAnimation();
                 InitSpeechRecognizer();
                 InitSystemMonitor();
                 InitTodoSystem();
@@ -672,7 +680,7 @@ namespace SmartDesktopPet
                 else
                     currentScale -= 0.05;
 
-                currentScale = Math.Max(0.7, Math.Min(1.15, currentScale));
+                currentScale = Math.Max(0.45, Math.Min(1.0, currentScale));
 
                 UiScaleTransform.ScaleX = currentScale;
                 UiScaleTransform.ScaleY = currentScale;
@@ -1215,22 +1223,82 @@ namespace SmartDesktopPet
             }
         }
 
+        private PetExpression _currentExpression = PetExpression.Normal;
+
         private void SetPetExpression(PetExpression expression)
         {
-            string fileName = expression switch
+            _currentExpression = expression;
+            string exprName = expression switch
             {
-                PetExpression.Happy => "happy.png",
-                PetExpression.Angry => "angry.png",
-                PetExpression.Shy => "shy.png",
-                PetExpression.Surprise => "surprise.png",
-                PetExpression.Dislike => "dislike.png",
-                _ => "normal.png"
+                PetExpression.Happy => "happy",
+                PetExpression.Angry => "angry",
+                PetExpression.Shy => "shy",
+                PetExpression.Surprise => "surprise",
+                PetExpression.Dislike => "dislike",
+                _ => "normal"
             };
 
-            SetPetImage(fileName);
+            if (_animator != null)
+            {
+                // 非普通表情 → 播放对应情绪动作 + 漫画特效（欢呼 / 叉腰 / 比心 / 惊讶跳起 / 嫌弃汗线），
+                // 动作结束后停留在该表情帧；普通表情直接淡入 normal 帧
+                _animator.SetExpression(exprName, animate: expression != PetExpression.Normal);
+                return;
+            }
+
+            SetFlatPetImage(exprName + ".png");
         }
 
-        private void SetPetImage(string fileName)
+        // 🌸 逐帧动画：素材来自 Desktop-pet/<服装文件夹>/（神刀服 / 學生制服 / 常服 / 浴衣），
+        //    构建时由 csproj 复制到输出目录 Frames/<Outfit>/；演出逻辑见 PetAnimator.cs / PetFx.cs
+        private DispatcherTimer? _idleTimer;
+        private System.Windows.Media.TranslateTransform? _idleTransform;
+        private readonly Stopwatch _idleWatch = new Stopwatch();
+        private PetAnimator? _animator;
+
+        private void InitPetAnimation()
+        {
+            try
+            {
+                _animator = new PetAnimator(PetXf, PetSlotA, PetImage, PetOverlayA, PetSlotB, PetFrameB, PetOverlayB, BlinkOverlay, FxCanvas);
+                _animator.Load(_currentCostume, "normal");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[逐幀動畫] 初始化失敗，回退整圖模式: {ex.Message}");
+                _animator = null;
+                PetSlotA.Opacity = 1;
+                PetSlotB.Opacity = 0;
+                PetOverlayA.Visibility = Visibility.Collapsed;
+                BlinkOverlay.Opacity = 0;
+                _idleTransform = new System.Windows.Media.TranslateTransform(0, 0);
+                PetRoot.RenderTransform = _idleTransform;
+                SetFlatPetImage("normal.png");
+            }
+
+            _idleWatch.Start();
+            _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+            _idleTimer.Tick += (s, e) =>
+            {
+                if (_animator != null)
+                {
+                    _animator.Tick();
+                    return;
+                }
+                if (_idleTransform == null) return;
+                // 回退模式：呼吸起伏
+                double t = _idleWatch.Elapsed.TotalSeconds;
+                _idleTransform.Y = Math.Sin(t * 1.9) * 3.0;
+                _idleTransform.X = Math.Sin(t * 0.95) * 0.8;
+            };
+            _idleTimer.Start();
+
+            // 启动招呼：双帧挥手
+            _animator?.PlayGreeting();
+        }
+
+        /// <summary>整圖回退（逐幀動畫初始化失敗時才用）</summary>
+        private void SetFlatPetImage(string fileName)
         {
             try
             {
@@ -1247,7 +1315,7 @@ namespace SmartDesktopPet
                 if (_currentCostume != "Shendao")
                 {
                     _currentCostume = "Shendao";
-                    SetPetImage("normal.png");
+                    SetFlatPetImage("normal.png");
                 }
             }
         }
@@ -1286,7 +1354,17 @@ namespace SmartDesktopPet
             if (sender is System.Windows.Controls.MenuItem menuItem && menuItem.Tag is string costumeName)
             {
                 _currentCostume = costumeName;
-                SetPetExpression(PetExpression.Normal);
+                _currentExpression = PetExpression.Normal;
+                if (_animator != null)
+                {
+                    _animator.SwitchCostume(costumeName);       // 淡入新服裝（保留目前動作/表情）
+                    _animator.SetExpression("normal", animate: false);
+                    _animator.PlayGreet();                      // 展示新衣服：優雅問好
+                }
+                else
+                {
+                    SetFlatPetImage("normal.png");
+                }
 
                 string costumeDisplayName = menuItem.Header.ToString() ?? "新衣服";
                 ShowBubbleMessage($"成功換上{costumeDisplayName}囉！適合本座嗎？");
@@ -1298,14 +1376,86 @@ namespace SmartDesktopPet
             if (e.ClickCount == 2)
             {
                 if (_isThinking) return;
+                e.Handled = true;
                 SwitchToInputMode();
             }
-            else
+            // 單擊不處理：冒泡到 RootGrid 由統一的拖動邏輯接管
+        }
+
+        // 按住角色或視窗透明區域都能自由拖動（上下左右皆可）
+        private void RootGrid_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is DependencyObject src &&
+                (IsDescendantOf(src, SpeechBubble) || IsDescendantOf(src, InputPanel)))
             {
-                _isDragging = true;
-                _dragStartPoint = e.GetPosition(this);
-                PetImage.CaptureMouse();
+                return;
             }
+            if (System.Windows.Input.Mouse.LeftButton != MouseButtonState.Pressed) return;
+            _isDragging = true;
+            _dragStartCursor = System.Windows.Forms.Cursor.Position;
+            _dragStartLeft = this.Left;
+            _dragStartTop = this.Top;
+            // 只有從角色身上按下的才算「點擊角色」（空白區域按下放開不觸發互動動作）
+            bool onPet = e.OriginalSource is DependencyObject src0 && IsDescendantOf(src0, PetRoot);
+            _animator?.OnDragStart(onPet);
+            RootGrid.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void RootGrid_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            if (!_isDragging) return;
+            if (System.Windows.Input.Mouse.LeftButton != MouseButtonState.Pressed)
+            {
+                EndDrag();
+                return;
+            }
+            var cur = System.Windows.Forms.Cursor.Position;
+            // 螢幕座標是裝置像素，換算成 WPF 的 DIP 位移
+            double sx = 1.0, sy = 1.0;
+            var source = PresentationSource.FromVisual(this);
+            if (source?.CompositionTarget != null)
+            {
+                var m = source.CompositionTarget.TransformFromDevice;
+                sx = m.M11;
+                sy = m.M22;
+            }
+            double prevLeft = this.Left;
+            double prevTop = this.Top;
+            this.Left = _dragStartLeft + (cur.X - _dragStartCursor.X) * sx;
+            this.Top = _dragStartTop + (cur.Y - _dragStartCursor.Y) * sy;
+            // 限制在桌面（所有螢幕的虛擬桌面）範圍內，避免被拖出畫面找不回來
+            double minLeft = SystemParameters.VirtualScreenLeft;
+            double minTop = SystemParameters.VirtualScreenTop;
+            double maxLeft = minLeft + SystemParameters.VirtualScreenWidth - this.ActualWidth;
+            double maxTop = minTop + SystemParameters.VirtualScreenHeight - this.ActualHeight;
+            if (maxLeft >= minLeft) this.Left = Math.Max(minLeft, Math.Min(maxLeft, this.Left));
+            if (maxTop >= minTop) this.Top = Math.Max(minTop, Math.Min(maxTop, this.Top));
+            // 逐帧动画：按横向移动速度倾斜摆动
+            _animator?.OnDragMove(this.Left - prevLeft, this.Top - prevTop);
+        }
+
+        private void RootGrid_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            EndDrag();
+        }
+
+        private void EndDrag()
+        {
+            if (!_isDragging) return;
+            _isDragging = false;
+            RootGrid.ReleaseMouseCapture();
+            _animator?.OnDragEnd();   // 没移动 → 单击角色触发互动动作；移动过 → 落地挤压回弹
+        }
+
+        private static bool IsDescendantOf(DependencyObject? d, DependencyObject ancestor)
+        {
+            while (d != null)
+            {
+                if (ReferenceEquals(d, ancestor)) return true;
+                d = System.Windows.Media.VisualTreeHelper.GetParent(d) ?? (d as FrameworkElement)?.Parent;
+            }
+            return false;
         }
 
         private void RootGrid_MouseWheel(object sender, MouseWheelEventArgs e)
@@ -1356,25 +1506,6 @@ namespace SmartDesktopPet
             }
         }
 
-        private void PetImage_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-        {
-            if (_isDragging && e.LeftButton == MouseButtonState.Pressed)
-            {
-                WpfPoint currentPoint = e.GetPosition(this);
-                double offsetX = currentPoint.X - _dragStartPoint.X;
-                this.Left += offsetX;
-            }
-        }
-
-        private void PetImage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-        {
-            if (_isDragging)
-            {
-                _isDragging = false;
-                PetImage.ReleaseMouseCapture();
-            }
-        }
-
         private void ShowBubbleMessage(string text)
         {
             SpeechBubble.Visibility = Visibility.Visible;
@@ -1422,6 +1553,7 @@ namespace SmartDesktopPet
             if (string.IsNullOrEmpty(userText) || _isThinking) return;
 
             _isThinking = true;
+            _animator?.SetThinking(true);   // 托腮思考 +「?」
             SendButton.IsEnabled = false;
             InputPanel.Visibility = Visibility.Collapsed;
 
@@ -1484,6 +1616,7 @@ namespace SmartDesktopPet
             {
                 // 🌸 無論成功或失敗，一定要確保重置思考狀態與按鈕啟用
                 _isThinking = false;
+                _animator?.SetThinking(false);   // 若已切到情緒動作則無效；仍在托腮則回到表情幀
                 SendButton.IsEnabled = true;
             }
         }

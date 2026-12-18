@@ -102,6 +102,25 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 逐帧动画素材：直接引用 Desktop-pet 下的服装文件夹（神刀服 / 學生制服 / 常服 / 浴衣），
+         构建时按 Frames/<服装键>/ 复制到输出目录；在服装文件夹里增删改帧无需改工程。
+         帧约定：normal/happy/angry/shy/surprise/dislike（表情帧）、expr_blink_closed（闭眼叠加帧）、
+                 overlay_<情绪>（动作帧上的表情叠加层）、pose_cheer/think/greet/hips/heart/wave_1/wave_2（动作帧）。 -->
+    <Content Include="..\神刀服\*.png" Link="Frames\Shendao\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\學生制服\*.png" Link="Frames\Uniform\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\常服\*.png" Link="Frames\Casual\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\浴衣\*.png" Link="Frames\Yukata\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
