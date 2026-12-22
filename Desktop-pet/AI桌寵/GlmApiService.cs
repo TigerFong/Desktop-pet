@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -13,8 +14,10 @@ namespace SmartDesktopPet
 {
     public class ApiConfig
     {
+        /// <summary>服务商标识：zhipu / openai / deepseek / openrouter / ollama / custom</summary>
+        public string Provider { get; set; } = "";
         public string ApiKey { get; set; } = "";
-        public string ApiUrl { get; set; } = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
+        public string ApiUrl { get; set; } = ModelProviders.DefaultZhipuApiUrl;
         public string TextModel { get; set; } = "glm-4.5-flash";
         public string VisionModel { get; set; } = "glm-4.6v-flash";
     }
@@ -24,9 +27,62 @@ namespace SmartDesktopPet
         public ApiConfig ZhipuApi { get; set; } = new ApiConfig();
     }
 
+    /// <summary>
+    /// 预设服务商与显示名。所有服务商都走 OpenAI 兼容的 /chat/completions 接口。
+    /// </summary>
+    public static class ModelProviders
+    {
+        public const string Zhipu = "zhipu";
+        public const string ModelScope = "modelscope";
+        public const string OpenAi = "openai";
+        public const string DeepSeek = "deepseek";
+        public const string OpenRouter = "openrouter";
+        public const string Ollama = "ollama";
+        public const string Custom = "custom";
+
+        public const string DefaultZhipuApiUrl = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
+
+        public static string Infer(string? provider, string? apiUrl)
+        {
+            if (!string.IsNullOrWhiteSpace(provider))
+            {
+                string p = provider.Trim().ToLowerInvariant();
+                if (p is Zhipu or ModelScope or OpenAi or DeepSeek or OpenRouter or Ollama or Custom) return p;
+            }
+
+            string host = "";
+            try { host = new Uri(apiUrl ?? "").Host.ToLowerInvariant(); } catch { }
+
+            if (host.EndsWith("bigmodel.cn")) return Zhipu;
+            if (host.EndsWith("modelscope.cn") || host.EndsWith("modelscope.ai")) return ModelScope;
+            if (host == "api.openai.com") return OpenAi;
+            if (host.EndsWith("deepseek.com")) return DeepSeek;
+            if (host.EndsWith("openrouter.ai")) return OpenRouter;
+            if (host == "localhost" || host == "127.0.0.1" || host == "::1") return Ollama;
+            return Custom;
+        }
+
+        public static string GetDisplayName(string provider) => provider switch
+        {
+            Zhipu => "智谱 GLM",
+            ModelScope => "魔搭 ModelScope",
+            OpenAi => "OpenAI",
+            DeepSeek => "DeepSeek",
+            OpenRouter => "OpenRouter",
+            Ollama => "Ollama（本地）",
+            _ => "自定义（OpenAI 兼容）"
+        };
+    }
+
+    /// <summary>
+    /// 对话/视觉模型服务。虽然类名沿用 GlmApiService，但实际只依赖 OpenAI 兼容协议，
+    /// 可通过配置切换任意兼容服务商（智谱、OpenAI、DeepSeek、OpenRouter、Ollama 等）。
+    /// </summary>
     public class GlmApiService
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        // 🌸 HttpClient 本身设一个宽松的天花板；
+        //    实际每次呼叫的逾时由 CancellationTokenSource 动态控制
+        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
 
         private string _apiKey = "";
 
@@ -34,15 +90,24 @@ namespace SmartDesktopPet
 
         public string ApiKey => _apiKey;
         public bool HasApiKey => !string.IsNullOrEmpty(_apiKey);
+        public bool IsLocalEndpoint => IsLocalUrl(ApiUrl);
+        public bool NeedsApiKey => !IsLocalEndpoint;
+        public bool IsReady => HasApiKey || !NeedsApiKey;
         public string ApiUrl => Config.ApiUrl;
         public string TextModel => Config.TextModel;
         public string VisionModel => Config.VisionModel;
+        public string Provider => Config.Provider;
+        public string ProviderName => ModelProviders.GetDisplayName(Provider);
+
+        /// <summary>
+        /// 界面里保存的模型配置（不含 Key），放在 AppData，避免重新构建时被 appsettings.json 覆盖。
+        /// </summary>
+        private static string AppDataConfigPath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "CongYuPet", "modelconfig.json");
 
         public GlmApiService()
         {
-            // 🌸 HttpClient 本身設一個寬鬆的天花板；
-            //    實際每次呼叫的逾時由 CancellationTokenSource 動態控制
-            _httpClient.Timeout = TimeSpan.FromSeconds(120);
             LoadConfig();
         }
 
@@ -50,6 +115,7 @@ namespace SmartDesktopPet
         {
             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json");
 
+            // 1. 先读程序目录下的 appsettings.json（默认值 / 手工配置）
             if (File.Exists(configPath))
             {
                 try
@@ -63,34 +129,86 @@ namespace SmartDesktopPet
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[讀取 appsettings.json 失敗]: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"[读取 appsettings.json 失败]: {ex.Message}");
                 }
             }
             else
             {
-                SaveDefaultConfig(configPath);
+                PersistConfig(configPath);
             }
 
+            // 2. AppData 里的界面配置优先
+            if (File.Exists(AppDataConfigPath))
+            {
+                try
+                {
+                    string json = File.ReadAllText(AppDataConfigPath);
+                    var wrapper = JsonSerializer.Deserialize<ApiConfigWrapper>(json);
+                    if (wrapper?.ZhipuApi != null)
+                    {
+                        Config = wrapper.ZhipuApi;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[读取 modelconfig.json 失败]: {ex.Message}");
+                }
+            }
+
+            NormalizeConfig();
             ResolveApiKey(configPath);
-            UpdateAuthHeader();
+        }
+
+        private void NormalizeConfig()
+        {
+            Config.ApiUrl = string.IsNullOrWhiteSpace(Config.ApiUrl)
+                ? ModelProviders.DefaultZhipuApiUrl
+                : Config.ApiUrl.Trim();
+            Config.TextModel = string.IsNullOrWhiteSpace(Config.TextModel)
+                ? "glm-4.5-flash"
+                : Config.TextModel.Trim();
+            Config.VisionModel = (Config.VisionModel ?? "").Trim();
+            Config.Provider = ModelProviders.Infer(Config.Provider, Config.ApiUrl);
         }
 
         /// <summary>
         /// 按优先级解析 API Key：
-        /// 1. 环境变量 ZHIPU_API_KEY
-        /// 2. %APPDATA%\CongYuPet\apikey.dat（DPAPI 加密）
-        /// 3. 旧版 appsettings.json 明文（迁移到 DPAPI 后自动抹掉明文）
+        /// 1. 环境变量 PET_API_KEY（任何服务商通用）
+        /// 2. 环境变量 ZHIPU_API_KEY（仅当前服务商为智谱时生效）
+        /// 3. %APPDATA%\CongYuPet\apikeys.dat 中该接口地址对应的 DPAPI 加密 Key
+        /// 4. 旧版 appsettings.json 明文（迁移到 DPAPI 后自动抹掉明文）
         /// </summary>
         private void ResolveApiKey(string configPath)
         {
-            string? envKey = Environment.GetEnvironmentVariable("ZHIPU_API_KEY")?.Trim();
-            if (!string.IsNullOrEmpty(envKey))
+            string? genericEnv = Environment.GetEnvironmentVariable("PET_API_KEY")?.Trim();
+            if (!string.IsNullOrEmpty(genericEnv))
             {
-                _apiKey = envKey;
+                _apiKey = genericEnv;
                 return;
             }
 
-            string? storedKey = ApiKeyStore.Load();
+            if (Config.Provider == ModelProviders.Zhipu)
+            {
+                string? envKey = Environment.GetEnvironmentVariable("ZHIPU_API_KEY")?.Trim();
+                if (!string.IsNullOrEmpty(envKey))
+                {
+                    _apiKey = envKey;
+                    return;
+                }
+            }
+
+            if (Config.Provider == ModelProviders.ModelScope)
+            {
+                string? msEnvKey = Environment.GetEnvironmentVariable("MODELSCOPE_API_KEY")?.Trim();
+                if (!string.IsNullOrEmpty(msEnvKey))
+                {
+                    _apiKey = msEnvKey;
+                    return;
+                }
+            }
+
+            string scope = GetKeyScope(Config.ApiUrl);
+            string? storedKey = ApiKeyStore.Load(scope);
             if (!string.IsNullOrEmpty(storedKey))
             {
                 _apiKey = storedKey;
@@ -101,12 +219,20 @@ namespace SmartDesktopPet
             if (!string.IsNullOrEmpty(legacyKey))
             {
                 _apiKey = legacyKey;
-                if (ApiKeyStore.Save(legacyKey))
+                if (ApiKeyStore.Save(scope, legacyKey))
                 {
                     Config.ApiKey = "";
                     PersistConfig(configPath);
+                    if (File.Exists(AppDataConfigPath))
+                    {
+                        PersistConfig(AppDataConfigPath);
+                    }
                     System.Diagnostics.Debug.WriteLine("[ApiKey] 已把 appsettings.json 中的明文 Key 迁移到 DPAPI 加密存储");
                 }
+            }
+            else
+            {
+                _apiKey = "";
             }
         }
 
@@ -118,35 +244,126 @@ namespace SmartDesktopPet
             string trimmed = apiKey?.Trim() ?? "";
             if (string.IsNullOrEmpty(trimmed)) return false;
 
-            bool saved = ApiKeyStore.Save(trimmed);
+            bool saved = ApiKeyStore.Save(GetKeyScope(ApiUrl), trimmed);
             _apiKey = trimmed;
-            UpdateAuthHeader();
             return saved;
         }
 
-        private void UpdateAuthHeader()
+        /// <summary>
+        /// 保存模型设置并立即生效。配置写入 AppData，Key 加密写入 DPAPI。
+        /// newApiKey 为空表示不修改该接口地址已保存的 Key。
+        /// </summary>
+        public bool SaveSettings(ApiConfig newConfig, string? newApiKey = null)
         {
-            _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(_apiKey)
-                ? null
-                : new AuthenticationHeaderValue("Bearer", _apiKey);
+            Config = new ApiConfig
+            {
+                Provider = newConfig.Provider,
+                ApiUrl = newConfig.ApiUrl?.Trim() ?? "",
+                TextModel = newConfig.TextModel?.Trim() ?? "",
+                VisionModel = newConfig.VisionModel?.Trim() ?? "",
+                ApiKey = ""
+            };
+            NormalizeConfig();
+
+            bool ok = PersistConfig(AppDataConfigPath);
+
+            if (!string.IsNullOrWhiteSpace(newApiKey))
+            {
+                string trimmed = newApiKey.Trim();
+                ok = ApiKeyStore.Save(GetKeyScope(Config.ApiUrl), trimmed) && ok;
+                _apiKey = trimmed;
+            }
+            else
+            {
+                _apiKey = ResolveStoredKey(Config.ApiUrl);
+            }
+
+            return ok;
         }
 
-        private void SaveDefaultConfig(string path)
+        private string ResolveStoredKey(string apiUrl)
         {
-            PersistConfig(path);
+            string? genericEnv = Environment.GetEnvironmentVariable("PET_API_KEY")?.Trim();
+            if (!string.IsNullOrEmpty(genericEnv)) return genericEnv;
+
+            string? stored = ApiKeyStore.Load(GetKeyScope(apiUrl));
+            if (!string.IsNullOrEmpty(stored)) return stored;
+
+            if (Config.Provider == ModelProviders.Zhipu)
+            {
+                string? envKey = Environment.GetEnvironmentVariable("ZHIPU_API_KEY")?.Trim();
+                if (!string.IsNullOrEmpty(envKey)) return envKey;
+            }
+
+            if (Config.Provider == ModelProviders.ModelScope)
+            {
+                string? msEnvKey = Environment.GetEnvironmentVariable("MODELSCOPE_API_KEY")?.Trim();
+                if (!string.IsNullOrEmpty(msEnvKey)) return msEnvKey;
+            }
+
+            return "";
         }
 
-        private void PersistConfig(string path)
+        /// <summary>根据 API 地址取 Key 作用域（host，或 host:port）</summary>
+        public static string GetKeyScope(string apiUrl)
+        {
+            try
+            {
+                var uri = new Uri(apiUrl);
+                string host = uri.Host.ToLowerInvariant();
+                return uri.IsDefaultPort ? host : $"{host}:{uri.Port}";
+            }
+            catch
+            {
+                return "default";
+            }
+        }
+
+        /// <summary>是否为本地/内网接口（例如 Ollama），这类接口不需要 API Key</summary>
+        public static bool IsLocalUrl(string apiUrl)
+        {
+            try
+            {
+                var uri = new Uri(apiUrl);
+                if (uri.IsLoopback) return true;
+
+                string host = uri.Host.ToLowerInvariant();
+                if (host == "localhost" || host == "0.0.0.0") return true;
+
+                if (IPAddress.TryParse(host, out var ip))
+                {
+                    if (IPAddress.IsLoopback(ip)) return true;
+                    byte[] b = ip.GetAddressBytes();
+                    if (b.Length == 4 &&
+                        (b[0] == 10 ||
+                         (b[0] == 192 && b[1] == 168) ||
+                         (b[0] == 172 && b[1] >= 16 && b[1] <= 31)))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return false;
+        }
+
+        private bool PersistConfig(string path)
         {
             try
             {
                 var wrapper = new ApiConfigWrapper { ZhipuApi = Config };
                 string json = JsonSerializer.Serialize(wrapper, new JsonSerializerOptions { WriteIndented = true });
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.WriteAllText(path, json);
+                return true;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[寫入 appsettings.json 失敗]: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[写入 {path} 失败]: {ex.Message}");
+                return false;
             }
         }
 
@@ -194,12 +411,82 @@ namespace SmartDesktopPet
                 payload["tool_choice"] = "auto";
             }
 
-            // 🌸 有工具時給 60 秒（模型要讀工具定義並思考）；
-            //    沒工具時只要 20 秒純聊天就夠了
-            int timeoutSeconds = hasTools ? 60 : 20;
+            // 🌸 完整工具集给 60 秒（模型要读工具定义并思考）；
+            //    只有提醒/系统状态这类常驻工具时 30 秒足够；纯聊天 20 秒
+            int timeoutSeconds = hasTools ? (tools!.Count > 2 ? 60 : 30) : 20;
 
-            string responseJson = await PostPayloadAsync(payload, timeoutSeconds);
-            return ParseGlmResponse(responseJson);
+            string responseJson;
+            try
+            {
+                responseJson = await PostPayloadAsync(payload, timeoutSeconds);
+            }
+            catch (HttpRequestException ex) when (hasTools && (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity or HttpStatusCode.NotFound))
+            {
+                // 有些自定义模型不支持 function calling：去掉工具定义后再试一次纯聊天
+                payload.Remove("tools");
+                payload.Remove("tool_choice");
+                responseJson = await PostPayloadAsync(payload, timeoutSeconds);
+            }
+
+            return ParseResponse(responseJson);
+        }
+
+        /// <summary>
+        /// 工具执行完成后，把工具结果回传给模型，让模型用角色口吻生成最终回复。
+        /// 本次请求不再携带工具定义，避免模型重复调用。
+        /// </summary>
+        public async Task<string> SendToolResultFollowupAsync(
+            string systemPrompt,
+            List<GlmMessage> history,
+            string userText,
+            GlmToolCall toolCall,
+            string toolResult)
+        {
+            var messages = new List<object>();
+
+            if (!string.IsNullOrEmpty(systemPrompt))
+            {
+                messages.Add(new { role = "system", content = systemPrompt });
+            }
+
+            foreach (var msg in history)
+            {
+                messages.Add(new { role = msg.Role, content = msg.Content?.ToString() ?? "" });
+            }
+
+            messages.Add(new { role = "user", content = userText });
+
+            string callId = string.IsNullOrEmpty(toolCall.Id) ? "call_reminder_1" : toolCall.Id;
+            messages.Add(new
+            {
+                role = "assistant",
+                content = (string?)null,
+                tool_calls = new object[]
+                {
+                    new
+                    {
+                        id = callId,
+                        type = "function",
+                        function = new
+                        {
+                            name = toolCall.Function?.Name ?? "",
+                            arguments = toolCall.Function?.Arguments ?? "{}"
+                        }
+                    }
+                }
+            });
+            messages.Add(new { role = "tool", tool_call_id = callId, content = toolResult });
+
+            var payload = new Dictionary<string, object>
+            {
+                { "model", TextModel },
+                { "messages", messages },
+                { "max_tokens", 400 }
+            };
+
+            string responseJson = await PostPayloadAsync(payload, timeoutSeconds: 30);
+            var (text, _) = ParseResponse(responseJson);
+            return text;
         }
 
         /// <summary>
@@ -207,6 +494,11 @@ namespace SmartDesktopPet
         /// </summary>
         public async Task<string> SendImageMessageAsync(string systemPrompt, string base64Image, string userText)
         {
+            if (string.IsNullOrWhiteSpace(VisionModel))
+            {
+                return "（当前模型没有配置视觉模型，无法分析屏幕截图。右键点本座 →「自定义模型」里可以填上视觉模型。）";
+            }
+
             string cleanBase64 = base64Image;
             if (cleanBase64.Contains(","))
             {
@@ -248,12 +540,82 @@ namespace SmartDesktopPet
             };
 
             string responseJson = await PostPayloadAsync(payload, timeoutSeconds: 30);
-            var (responseText, _) = ParseGlmResponse(responseJson);
+            var (responseText, _) = ParseResponse(responseJson);
             return responseText;
         }
 
         /// <summary>
-        /// 🌸 送出 Payload，逾時由 CancellationTokenSource 動態控制
+        /// 用当前表单里的参数做一次最小请求，测试地址/Key/模型是否可用（不会改动已保存的配置）。
+        /// </summary>
+        public static async Task<(bool Ok, string Message)> TestConnectionAsync(string apiUrl, string apiKey, string model)
+        {
+            string url = apiUrl?.Trim() ?? "";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                return (false, "API 地址格式不正确，需要 http:// 或 https:// 开头的完整地址。");
+            }
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                return (false, "请先填写文字模型名称。");
+            }
+
+            try
+            {
+                var payload = new Dictionary<string, object>
+                {
+                    ["model"] = model.Trim(),
+                    ["messages"] = new object[] { new { role = "user", content = "请只回复两个字：在的" } },
+                    ["max_tokens"] = 16
+                };
+
+                using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+                string key = apiKey?.Trim() ?? "";
+                if (!string.IsNullOrEmpty(key))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+                }
+                request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                using HttpResponseMessage response = await _httpClient.SendAsync(request, cts.Token);
+                string body = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (false, $"HTTP {(int)response.StatusCode}：{ExtractErrorMessage(body)}");
+                }
+
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("error", out _))
+                    {
+                        return (false, ExtractErrorMessage(body));
+                    }
+                }
+                catch (JsonException)
+                {
+                    return (false, $"返回内容不是合法 JSON：{Truncate(body, 120)}");
+                }
+
+                var (text, _) = ParseResponse(body);
+                string preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
+                preview = Truncate(preview, 40);
+                return (true, string.IsNullOrEmpty(preview) ? "连接成功（模型已响应）" : $"连接成功，模型回复：{preview}");
+            }
+            catch (TaskCanceledException)
+            {
+                return (false, "连接超时（20 秒），请检查网络或接口地址。");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"连接失败：{ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 🌸 送出 Payload，逾時由 CancellationTokenSource 动态控制
         /// </summary>
         private async Task<string> PostPayloadAsync(object payload, int timeoutSeconds)
         {
@@ -263,12 +625,18 @@ namespace SmartDesktopPet
                 try
                 {
                     string jsonPayload = JsonSerializer.Serialize(payload);
-                    var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
 
-                    // 🌸 每次呼叫用獨立的 CancellationTokenSource 控制逾時
+                    using var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl);
+                    if (!string.IsNullOrEmpty(_apiKey))
+                    {
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
+                    }
+                    request.Content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
+
+                    // 🌸 每次呼叫用独立的 CancellationTokenSource 控制逾時
                     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
 
-                    HttpResponseMessage response = await _httpClient.PostAsync(ApiUrl, content, cts.Token);
+                    using HttpResponseMessage response = await _httpClient.SendAsync(request, cts.Token);
                     string responseString = await response.Content.ReadAsStringAsync();
 
                     if ((int)response.StatusCode == 429 || responseString.Contains("1305"))
@@ -282,7 +650,8 @@ namespace SmartDesktopPet
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        throw new HttpRequestException($"API 請求失敗 ({response.StatusCode}): {responseString}");
+                        string err = ExtractErrorMessage(responseString);
+                        throw new HttpRequestException($"API 請求失敗 ({response.StatusCode}): {err}", null, response.StatusCode);
                     }
 
                     return responseString;
@@ -291,6 +660,11 @@ namespace SmartDesktopPet
                 {
                     // 🌸 超時直接拋出（不重試，避免使用者等更久）
                     throw new Exception($"請求逾時（超過 {timeoutSeconds} 秒），伺服器反應過慢。");
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode != null && (int)ex.StatusCode >= 400 && (int)ex.StatusCode < 500)
+                {
+                    // 4xx 多半是 Key / 模型名 / 地址配置问题，重试没有意义
+                    throw;
                 }
                 catch (Exception)
                 {
@@ -302,7 +676,45 @@ namespace SmartDesktopPet
             throw new Exception("伺服器繁忙，請稍後再試。");
         }
 
-        private (string ResponseText, List<GlmToolCall>? ToolCalls) ParseGlmResponse(string json)
+        private static string ExtractErrorMessage(string responseBody)
+        {
+            if (string.IsNullOrWhiteSpace(responseBody)) return "（无返回内容）";
+            try
+            {
+                using var doc = JsonDocument.Parse(responseBody);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("error", out var errorElement))
+                {
+                    if (errorElement.ValueKind == JsonValueKind.String)
+                    {
+                        return errorElement.GetString() ?? responseBody;
+                    }
+                    if (errorElement.ValueKind == JsonValueKind.Object)
+                    {
+                        if (errorElement.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String)
+                            return m.GetString() ?? responseBody;
+                        if (errorElement.TryGetProperty("msg", out var m2) && m2.ValueKind == JsonValueKind.String)
+                            return m2.GetString() ?? responseBody;
+                    }
+                }
+                if (root.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String)
+                {
+                    return msg.GetString() ?? responseBody;
+                }
+            }
+            catch
+            {
+            }
+            return Truncate(responseBody, 300);
+        }
+
+        private static string Truncate(string text, int maxLength)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            return text.Length > maxLength ? text.Substring(0, maxLength) + "…" : text;
+        }
+
+        private static (string ResponseText, List<GlmToolCall>? ToolCalls) ParseResponse(string json)
         {
             try
             {
@@ -311,10 +723,8 @@ namespace SmartDesktopPet
 
                 if (root.TryGetProperty("error", out var errorElement))
                 {
-                    string errMsg = errorElement.TryGetProperty("message", out var msgEl)
-                        ? msgEl.GetString() ?? "未知錯誤"
-                        : "未知錯誤";
-                    System.Diagnostics.Debug.WriteLine($"[GLM API 錯誤]: {errMsg}");
+                    string errMsg = ExtractErrorMessage(json);
+                    System.Diagnostics.Debug.WriteLine($"[模型 API 錯誤]: {errMsg}");
                     return ($"（本座的眼睛出錯了：{errMsg}）", null);
                 }
 
@@ -323,7 +733,7 @@ namespace SmartDesktopPet
                     var message = choices[0].GetProperty("message");
 
                     List<GlmToolCall>? toolCalls = null;
-                    if (message.TryGetProperty("tool_calls", out var toolCallsElement))
+                    if (message.TryGetProperty("tool_calls", out var toolCallsElement) && toolCallsElement.ValueKind == JsonValueKind.Array)
                     {
                         toolCalls = JsonSerializer.Deserialize<List<GlmToolCall>>(toolCallsElement.GetRawText());
                     }

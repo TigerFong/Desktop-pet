@@ -1,37 +1,160 @@
-﻿<Window x:Class="SmartDesktopPet.TodoWindow"
+<Window x:Class="SmartDesktopPet.TodoWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="新增待辦事項" 
-        Height="220" Width="400"
+        Title="待辦事項"
+        Width="420"
+        SizeToContent="Height"
+        MaxHeight="520"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="ToolWindow"
-        Topmost="True"
-        Background="#222222">
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True">
 
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Grid Margin="10,10,14,14">
+        <!-- 貼紙硬投影 -->
+        <Border CornerRadius="16" Background="{DynamicResource BubbleStickerShadowBrush}">
+            <Border.RenderTransform>
+                <TranslateTransform X="3" Y="3.5"/>
+            </Border.RenderTransform>
+        </Border>
 
-        <!-- 1. 事項名稱 -->
-        <TextBlock Text="待辦事項名稱：" Foreground="White" FontSize="14" FontWeight="Bold" Margin="0,0,0,4"/>
-        <TextBox x:Name="TaskInputBox" Grid.Row="1" Height="30" FontSize="14" VerticalContentAlignment="Center" Padding="4"/>
+        <!-- 卡片主體 -->
+        <Border CornerRadius="16"
+                Background="{DynamicResource BubbleCardBrush}"
+                BorderBrush="{DynamicResource BubbleBorderBrush}"
+                BorderThickness="1.8">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Direction="270" Opacity="0.24"
+                                  Color="{DynamicResource BubbleSoftShadowColor}"/>
+            </Border.Effect>
 
-        <!-- 2. 時間設定提示 -->
-        <TextBlock Text="提醒時間 (格式: yyyy/MM/dd/HH/mm)：" Foreground="#CCCCCC" FontSize="12" Margin="0,10,0,4" Grid.Row="2"/>
+            <Grid>
+                <!-- 網點紙紋 -->
+                <Border CornerRadius="14.2" Background="{DynamicResource BubbleDotsBrush}" IsHitTestVisible="False"/>
 
-        <!-- 3. 輸入框與確認按鈕列 -->
-        <Grid Grid.Row="3" Margin="0,4,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+                <!-- 右下角淡紋章水印 -->
+                <Path Data="{DynamicResource BubbleMotifGeometry}"
+                      Fill="{DynamicResource BubbleMotifBrush}"
+                      Width="48" Height="48" Stretch="Uniform"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                      Margin="0,0,12,10"
+                      RenderTransformOrigin="0.5,0.5"
+                      IsHitTestVisible="False">
+                    <Path.RenderTransform>
+                        <RotateTransform Angle="14"/>
+                    </Path.RenderTransform>
+                </Path>
 
-            <TextBox x:Name="TimeInputBox" Grid.Column="0" Height="30" FontSize="14" VerticalContentAlignment="Center" Padding="4" Margin="0,0,8,0"/>
-            <Button x:Name="ConfirmButton" Grid.Column="1" Content="新增並排程" Width="90" Height="30" FontWeight="Bold" Background="#CC4CAF50" Foreground="White" Click="ConfirmButton_Click"/>
-        </Grid>
+                <StackPanel Margin="22,16,22,20">
+                    <!-- 可拖曳自訂標題列 -->
+                    <Grid Background="Transparent" Margin="0,0,0,10" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="26" Height="26" CornerRadius="13"
+                                    Background="{DynamicResource MicIdleBrush}"
+                                    BorderBrush="{DynamicResource BubbleAccentBrush}"
+                                    BorderThickness="1.1"
+                                    Margin="0,0,9,0">
+                                <Path Data="{DynamicResource BubbleMotifGeometry}"
+                                      Fill="{DynamicResource BubbleAccentDeepBrush}"
+                                      Width="13" Height="13" Stretch="Uniform"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="待辦事項"
+                                       FontFamily="Microsoft YaHei UI"
+                                       FontSize="16"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource BubbleInkBrush}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <Button Style="{StaticResource PetCloseButtonStyle}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Click="CloseButton_Click"
+                                ToolTip="關閉"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource MenuSeparatorBrush}" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="在對話框跟叢雨說「提醒我…」就能新增提醒，例如：提醒我明天下午三點開會。"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource BubbleHintBrush}"
+                               TextWrapping="Wrap"
+                               Margin="2,0,2,12"/>
+
+                    <!-- 空清單提示 -->
+                    <TextBlock x:Name="EmptyHint"
+                               Text="目前沒有待辦提醒。"
+                               FontFamily="Microsoft YaHei UI"
+                               FontSize="13"
+                               Foreground="{DynamicResource BubbleHintBrush}"
+                               HorizontalAlignment="Center"
+                               Margin="0,18,0,22"
+                               Visibility="Collapsed"/>
+
+                    <!-- 提醒清單 -->
+                    <ScrollViewer MaxHeight="300"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="TodoList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource MicIdleBrush}"
+                                            CornerRadius="10"
+                                            BorderBrush="{DynamicResource BubbleBorderBrush}"
+                                            BorderThickness="1"
+                                            Padding="12,9,10,9"
+                                            Margin="0,0,2,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding Task}"
+                                                           FontFamily="Microsoft YaHei UI"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BubbleInkBrush}"
+                                                           TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding TimeText}"
+                                                           FontFamily="Microsoft YaHei UI"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource BubbleHintBrush}"
+                                                           Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Content="刪除"
+                                                    Tag="{Binding}"
+                                                    Click="DeleteItem_Click"
+                                                    Style="{StaticResource PetSecondaryButtonStyle}"
+                                                    Height="26"
+                                                    Padding="10,0"
+                                                    FontSize="11.5"
+                                                    VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <Border Height="1" Background="{DynamicResource MenuSeparatorBrush}" Margin="0,6,0,14"/>
+
+                    <!-- 按鈕列 -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource PetSecondaryButtonStyle}"
+                                Content="關閉"
+                                MinWidth="80"
+                                IsCancel="True"
+                                Click="CloseButton_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
