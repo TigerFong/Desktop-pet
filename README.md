@@ -57,11 +57,7 @@
 
 ## 🚀 快速開始
 
-### 1. 取得 API Key
-
-前往 [智譜 AI 開放平台](https://open.bigmodel.cn/) 註冊並生成 API Key。
-
-### 2. 配置模型與 API Key
+### 1. 配置模型與 API Key
 
 推荐直接在程序里配置：首次启动会弹出「自定义模型」窗口；之后也可以右键点击宠物 →「🧠 自定义模型」随时更换。
 
@@ -105,24 +101,44 @@ setx MODELSCOPE_API_KEY "你的_Token"     # 仅服务商为魔搭 ModelScope �
 >
 > **模型更换说明**：使用界面保存即可立即生效；也可以手动修改 `appsettings.json` 的 `ApiUrl` / `TextModel` / `VisionModel`（未通过界面保存过配置时生效）。
 
-### 3. 下載 Whisper 模型（可選）
+### 2. 下載 Whisper 模型（可選）
 
 若要使用語音輸入，請下載 `ggml-small.bin` 模型：
 
 - [下載連結](https://huggingface.co/sandrohanea/whisper.net/resolve/main/classic/ggml-small.bin)
 - 將檔案放在輸出目錄（與 `.exe` 同層）
 
-### 4. 構建與執行
+### 3. 構建與執行
 
 ```bash
 git clone <你的倉庫網址>
-cd SmartDesktopPet
+cd Desktop-pet/AI桌寵
 dotnet restore
 dotnet build
 dotnet run
 ```
 
 首次啟動時，Playwright 會自動下載 Chromium（約 150MB），請耐心等待。
+
+### 4. 發佈（導出給他人使用）
+
+```bash
+# 框架依賴發佈（推薦）：目標機需安裝 .NET 10 Desktop Runtime
+dotnet publish "Desktop-pet/AI桌寵/AI桌寵.csproj" -c Release -r win-x64 --self-contained false -o publish
+
+# 自包含發佈：免裝運行時，但體積更大（約 100MB+）
+dotnet publish "Desktop-pet/AI桌寵/AI桌寵.csproj" -c Release -r win-x64 --self-contained true -o publish
+```
+
+發佈注意事項：
+
+- **不要使用單文件（`PublishSingleFile`）或裁剪（`PublishTrimmed`）發佈**：Playwright 依賴輸出目錄下的 `.playwright/` 與 `playwright.ps1`，Whisper.net.Runtime 依賴 `runtimes/win-x64/` 原生庫，單文件會丟失這些文件。
+- 發佈前後確認輸出目錄包含：`Frames/`（四套服裝幀素材）、`SystemPrompt.txt`、`.playwright/`、`playwright.ps1`、`runtimes/`。
+- 發佈到**全新空目錄**，不要直接拷貝 `bin\Release`，否則會帶上本機生成的 `favorability.dat`、`todos.json`、`last_checkin.txt` 等存檔與 `*.pdb` 調試符號（後者可刪）。
+- `appsettings.json` 發佈前確認 `ApiKey` 為空；`%APPDATA%\CongYuPet` 下的密鑰（DPAPI 加密）與模型配置**不要**一起打包。
+- 語音模型 `ggml-small.bin` 不會隨發佈複製，需要手動放到 `.exe` 同層；不放則語音輸入不可用，其餘功能正常。
+- 存檔寫在程式所在目錄，建議放在綠色目錄或使用者目錄，不要安裝到 `Program Files`（無寫入權限）。
+- 首次啟動仍會聯網下載 Chromium（約 150MB）到 `%LOCALAPPDATA%\ms-playwright`，離線環境瀏覽器功能不可用。
 
 ## ⚙️ 配置說明
 
@@ -189,24 +205,28 @@ dotnet run
 ## 📁 專案結構
 
 ```
-SmartDesktopPet/
-├── AI桌寵.csproj                # 主專案檔
-├── App.xaml / App.xaml.cs       # 應用程式入口
-├── MainWindow.xaml              # 主視窗 UI
-├── MainWindow.xaml.cs           # 主邏輯（對話、好感度、系統監控等）
-├── GlmApiService.cs             # GLM API 封裝
-├── PlaywrightBrowserService.cs  # Playwright 瀏覽器操作
-├── WhisperSpeechService.cs      # Whisper 語音辨識
-├── TodoWindow.xaml(.cs)         # 待辦事項清單視窗（查看／刪除提醒）
-├── SystemStatusService.cs       # 系統狀態採集（CPU、記憶體、GPU、磁碟、網速）
-├── SystemStatusWindow.xaml(.cs) # 系統狀態面板視窗
-├── appsettings.json             # API 配置
-├── SystemPrompt.txt             # 系統提示詞
-├── Images/                      # 寵物圖片資源
-│   ├── Shendao/                 # 神道服裝
-│   ├── Uniform/                 # 制服
-│   ├── Yukata/                  # 浴衣
-│   └── Casual/                  # 便服
+Desktop-pet/
+├── AI桌寵.slnx                  # 解决方案文件
+├── AI桌寵/                      # 主專案（WPF）
+│   ├── AI桌寵.csproj            # 主專案檔
+│   ├── App.xaml / App.xaml.cs   # 應用程式入口
+│   ├── MainWindow.xaml(.cs)     # 主視窗 UI 與主邏輯（對話、好感度、系統監控等）
+│   ├── GlmApiService.cs         # LLM API 封裝（OpenAI 兼容）
+│   ├── ApiKeyStore.cs           # API Key 加密存儲（DPAPI）
+│   ├── ModelSettingsWindow.xaml(.cs)    # 自定义模型设置窗口
+│   ├── PlaywrightBrowserService.cs      # Playwright 瀏覽器操作
+│   ├── WhisperSpeechService.cs          # Whisper 語音辨識
+│   ├── FavorabilitySystem.cs            # 好感度系統（HMAC 防篡改）
+│   ├── FavorabilityCardWindow.xaml(.cs) # 好感度卡片視窗
+│   ├── TodoWindow.xaml(.cs)             # 待辦事項清單視窗
+│   ├── SystemStatusService.cs           # 系統狀態採集（CPU、記憶體、GPU、磁碟、網速）
+│   ├── SystemStatusWindow.xaml(.cs)     # 系統狀態面板視窗
+│   ├── PetAnimator.cs           # 逐帧动画播放（换装、表情、动作演出）
+│   ├── PetFx.cs                 # 粒子/特效
+│   ├── appsettings.example.json # 配置模板（appsettings.json 已 gitignore）
+│   ├── SystemPrompt.txt         # 系統提示詞
+│   └── Images/                  # 內嵌寵物圖片資源
+├── 神刀服/ 學生制服/ 常服/ 浴衣/  # 逐帧动画素材（构建时复制到 Frames/<服装键>/）
 └── PetDevTool/                  # 開發者工具（獨立專案）
     ├── PetDevTool.csproj
     └── Program.cs
@@ -218,7 +238,9 @@ SmartDesktopPet/
 2. **首次啟動 Playwright 會下載 Chromium**，需保持網路暢通。
 3. **Whisper 模型檔案較大**（約 460MB），請確認硬碟空間。
 4. **修改好感度請使用 `PetDevTool`**，手動編輯檔案會觸發防篡改機制。
-5. 本專案僅供學習與個人使用，請遵守智譜 AI 的服務條款。
+5. 發佈時不要用單文件/裁剪，並確認 `.playwright/`、`runtimes/`、`Frames/`、`SystemPrompt.txt` 齊全；詳見「發佈（導出給他人使用）」。
+6. 存檔寫在程式目錄，請勿放到 `Program Files` 等無寫入權限的目錄。
+7. 本專案僅供學習與個人使用，請遵守智譜 AI 的服務條款。
 
 ## 📄 授權條款
 
@@ -226,11 +248,9 @@ SmartDesktopPet/
 
 ## 🙏 致謝
 
-- [智譜 AI](https://open.bigmodel.cn/) 提供強大的 GLM 模型
 - [Microsoft Playwright](https://playwright.dev/dotnet/) 實現瀏覽器自動化
 - [Whisper.net](https://github.com/sandrohanea/whisper.net) 提供離線語音辨識
 - [NAudio](https://github.com/naudio/NAudio) 音訊處理
-- [WpfAnimatedGif](https://github.com/XamlAnimatedGif/WpfAnimatedGif) GIF 播放
 
 ---
 
