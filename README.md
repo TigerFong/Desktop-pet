@@ -2,6 +2,15 @@
 
 一個基於 WPF 的 AI 桌面寵物，預設整合智譜 GLM 大模型，也支援自訂任何 OpenAI 兼容模型（OpenAI、DeepSeek、OpenRouter、Ollama 本地模型等），能夠與你對話、執行系統指令、操作瀏覽器、進行語音輸入，並擁有豐富的互動功能。
 
+## 📥 下载
+
+- **官方网站**：https://tigerfong.github.io/Desktop-pet/（角色介绍、互动演示、换装预览）
+- **直接下载 v3.0.0**：[Desktop-pet.zip](https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip)（约 138 MB，Windows 10/11 64 位）
+- **更新日志 / 历史版本**：https://github.com/TigerFong/Desktop-pet/releases/tag/v3.0.0
+
+> 发布包为框架依赖版，需先安装 [.NET 10 桌面运行时](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)。
+> SHA-256：`3662da455cdfeeffd9a0df5f62924d636f8472b9cd056c249a22a2c228c89733`
+
 ## 📖 專案簡介
 
 「叢雨」是一位古風傲嬌的桌面寵物，她不只是陪你聊天，還能幫你：
