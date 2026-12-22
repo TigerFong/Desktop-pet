@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>丛雨 AI 桌宠 — 不只聊天，还能帮你操作电脑</title>
+  <meta name="description" content="丛雨 AI 桌宠是一款基于 .NET 10 + WPF 的 Windows 桌面宠物：会聊天、能操作浏览器、看屏幕吐槽、离线语音输入、设置待办提醒，还能实时查看系统状态。v3.0.0 免费下载。">
+  <meta name="theme-color" content="#1b1220">
+  <meta property="og:title" content="丛雨 AI 桌宠 — 不只聊天，还能帮你操作电脑">
+  <meta property="og:description" content="住在桌面上的古风傲娇少女。免费下载 v3.0.0，支持 Windows 10/11 64 位。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/favicon.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/favicon.png" sizes="192x192">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+
+  <!-- SVG 图标库 -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 6.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.2"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><circle cx="6.5" cy="6.6" r=".7" fill="currentColor" stroke="none"/><circle cx="9" cy="6.6" r=".7" fill="currentColor" stroke="none"/><path d="M7 13h6M7 16.5h9"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3M8 21h8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2 2M14 9l2 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5 19 12 8 18.5v-13Z"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M9 4.5 18.5 10l-4.2 1.4L12.9 16 9 4.5Z"/><path d="M5 5.5 6.5 7M4 9.5h2M8 3.5v2"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v6M7 9h10"/></symbol>
+    <symbol id="i-drag" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5.5 5.5M8 10.5h5M10.5 8v5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+    <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6.5 12.5a9 9 0 0 1 11 0M10 16a4 4 0 0 1 4 0"/><circle cx="12" cy="19" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 5 6-5 6M12 18h8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.7A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7 2.8C19 15.6 12 20 12 20Z"/></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8.5 4 4 7l2 4 2.5-1.2V20h7V9.8L18 11l2-4-4.5-3a3.5 3.5 0 0 1-7 0Z"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.63.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.24 10.24 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></symbol>
+    <symbol id="i-face-happy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 13.5c1 2 2.3 3 4 3s3-1 4-3M8.5 9.5h2M13.5 9.5h2"/></symbol>
+    <symbol id="i-face-angry" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m7.5 8.5 3 2M16.5 8.5l-3 2M8.5 16c1-1.6 2.2-2.4 3.5-2.4s2.5.8 3.5 2.4"/></symbol>
+    <symbol id="i-face-shy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 10h1.5M14 10h1.5M9.5 14.5c1.5 1.2 3.5 1.2 5 0M6.5 12.5l2-.5M17.5 12.5l-2-.5"/></symbol>
+    <symbol id="i-face-surprise" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".9" fill="currentColor" stroke="none"/><ellipse cx="12" cy="15.3" rx="1.8" ry="2.3"/></symbol>
+    <symbol id="i-face-dislike" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 8.8 2.5.8M16 8.8l-2.5.8M8.5 10.2H11M13 10.2h2.5M9 16.2c2-.9 4-.9 6 0"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- 顶部导航 -->
+  <header class="site-header" id="site-header">
+    <div class="container nav-shell">
+      <a class="brand" href="#top" aria-label="丛雨 AI 桌宠 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><g fill="currentColor"><circle cx="16" cy="7.2" r="5"/><circle cx="23.6" cy="12.8" r="5"/><circle cx="20.8" cy="21.8" r="5"/><circle cx="11.2" cy="21.8" r="5"/><circle cx="8.4" cy="12.8" r="5"/><circle cx="16" cy="15.4" r="3.1" fill="#f4c56b"/></g></svg>
+        </span>
+        <span class="brand-text">丛雨 <span>AI 桌宠</span></span>
+        <span class="brand-version">v3.0.0</span>
+      </a>
+
+      <nav class="main-nav" aria-label="主导航">
+        <a class="nav-link" href="#demo">互动演示</a>
+        <a class="nav-link" href="#features">核心功能</a>
+        <a class="nav-link" href="#studio">换装表情</a>
+        <a class="nav-link" href="#download">下载</a>
+        <a class="nav-link" href="#start">三步上手</a>
+        <a class="nav-link" href="#faq">常见问题</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn nav-cta" href="https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          下载 v3.0.0
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="打开导航菜单" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu"></use></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a class="mobile-link" href="#demo">互动演示</a>
+      <a class="mobile-link" href="#features">核心功能</a>
+      <a class="mobile-link" href="#studio">换装表情</a>
+      <a class="mobile-link" href="#download">下载</a>
+      <a class="mobile-link" href="#start">三步上手</a>
+      <a class="mobile-link" href="#faq">常见问题</a>
+      <a class="btn btn-primary mobile-cta" href="https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+        免费下载 v3.0.0
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ============ 首屏 ============ -->
+    <section class="hero" id="top">
+      <div class="hero-bg" aria-hidden="true">
+        <span class="hero-glow glow-a"></span>
+        <span class="hero-glow glow-b"></span>
+        <span class="hero-grid"></span>
+        <span class="hero-grain"></span>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span>CONGYU AI · DESKTOP PET</span>
+            <span class="eyebrow-sep">/</span>
+            <span>v3.0.0 正式版</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span class="hero-title-brand">丛雨 AI 桌宠</span>
+            <span class="hero-title-main">不只聊天，<br>还能帮你<em>操作电脑</em>。</span>
+          </h1>
+
+          <p class="hero-lead">
+            住在你桌面上的古风傲娇少女。会开网页、会看屏幕吐槽、会设提醒，真的能帮你把事办好。
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-download" href="https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              <span>免费下载</span>
+              <span class="btn-chip">v3.0.0</span>
+            </a>
+            <a class="btn btn-outline-light" href="#changelog">
+              <svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+              更新日志
+            </a>
+          </div>
+
+          <ul class="hero-meta" aria-label="下载信息">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>版本 v3.0.0</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>文件大小 138 MB</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Windows 10/11 64 位</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" id="hero-visual">
+          <div class="hero-stage" aria-label="丛雨逐帧动画预览">
+            <span class="hero-watermark" aria-hidden="true">丛雨</span>
+            <div class="hero-disc" aria-hidden="true"></div>
+            <div class="hero-ring ring-a" aria-hidden="true"></div>
+            <div class="hero-ring ring-b" aria-hidden="true"></div>
+
+            <div class="hero-char">
+              <div class="hero-float">
+                <img class="hero-frame is-active" id="hero-frame-a" src="assets/images/characters/shendao/normal.png" alt="丛雨，神道服，平静表情" width="1024" height="1024" fetchpriority="high" decoding="async">
+                <img class="hero-frame" id="hero-frame-b" src="assets/images/hero/blink-half.png" alt="" aria-hidden="true" width="1024" height="1024" decoding="async">
+              </div>
+            </div>
+
+            <div class="hero-bubble" id="hero-bubble" aria-hidden="true">
+              <span class="bubble-dot"></span>
+              <span id="hero-bubble-text">哼，又来找我帮忙？</span>
+            </div>
+
+            <div class="float-card float-cpu" aria-hidden="true">
+              <span class="float-ico"><svg class="icon"><use href="#i-cpu"></use></svg></span>
+              <div class="float-text">
+                <span>CPU 占用</span>
+                <strong>32%</strong>
+              </div>
+              <span class="float-bar"><i></i></span>
+            </div>
+
+            <div class="float-card float-browser" aria-hidden="true">
+              <span class="float-ico is-green"><svg class="icon"><use href="#i-browser"></use></svg></span>
+              <div class="float-text">
+                <span>已打开</span>
+                <strong>柚子社官网</strong>
+              </div>
+            </div>
+
+            <div class="float-card float-todo" aria-hidden="true">
+              <span class="float-ico is-gold"><svg class="icon"><use href="#i-bell"></use></svg></span>
+              <div class="float-text">
+                <span>待办 · 15:00</span>
+                <strong>开会提醒</strong>
+              </div>
+            </div>
+
+            <button class="hero-pause" id="hero-pause" type="button" aria-pressed="false" aria-label="暂停角色动画">
+              <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"></use></svg>
+              <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"></use></svg>
+              <span id="hero-pause-label">暂停动画</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-extra">
+          <ul class="hero-tags" aria-label="技术特性">
+            <li class="tag"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>.NET 10 + WPF</li>
+            <li class="tag"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>支持自定义 LLM</li>
+            <li class="tag"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>DPAPI 密钥加密</li>
+            <li class="tag"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>MIT 开源许可</li>
+          </ul>
+
+          <p class="hero-runtime">
+            <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+            运行前需安装 <a href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 桌面运行时</a>，已安装可跳过。
+          </p>
+        </div>
+      </div>
+
+      <a class="scroll-cue" href="#demo" aria-label="向下查看互动演示">
+        <span>向下看看她能做什么</span>
+        <i aria-hidden="true"></i>
+      </a>
+    </section>
+
+    <!-- 跑马灯 -->
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>AI 对话与工具调用</span><i>✦</i>
+        <span>Playwright 浏览器自动化</span><i>✦</i>
+        <span>屏幕视觉吐槽</span><i>✦</i>
+        <span>Whisper 离线语音</span><i>✦</i>
+        <span>自然语言待办</span><i>✦</i>
+        <span>实时系统状态</span><i>✦</i>
+        <span>四套服装 × 五种表情</span><i>✦</i>
+        <span>AI 对话与工具调用</span><i>✦</i>
+        <span>Playwright 浏览器自动化</span><i>✦</i>
+        <span>屏幕视觉吐槽</span><i>✦</i>
+        <span>Whisper 离线语音</span><i>✦</i>
+        <span>自然语言待办</span><i>✦</i>
+        <span>实时系统状态</span><i>✦</i>
+        <span>四套服装 × 五种表情</span><i>✦</i>
+      </div>
+    </div>
+
+    <!-- ============ 01 互动演示 ============ -->
+    <section class="section demo" id="demo">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">01 / 互动演示</span>
+            <h2>说一句话，<br>她真的会<em>动手</em>。</h2>
+          </div>
+          <p class="section-lead">不用背指令，像平时说话一样就好。点选下面的例句，看看丛雨会怎么回应、怎么把事情办掉。</p>
+        </div>
+
+        <div class="demo-layout">
+          <aside class="command-panel reveal" aria-label="指令范例">
+            <div class="command-group">
+              <h3><span class="command-ico"><svg class="icon" aria-hidden="true"><use href="#i-browser"></use></svg></span>浏览器自动化</h3>
+              <button class="command-btn is-active" type="button" data-command="browser-yuzu">
+                <span>打开柚子社官网</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="command-btn" type="button" data-command="browser-music">
+                <span>帮我播放周杰伦的歌</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="command-btn" type="button" data-command="browser-weather">
+                <span>搜索天气</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+
+            <div class="command-group">
+              <h3><span class="command-ico"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></span>屏幕视觉吐槽</h3>
+              <button class="command-btn" type="button" data-command="vision-screen">
+                <span>看看我的屏幕</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+
+            <div class="command-group">
+              <h3><span class="command-ico"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>系统操作与查询</h3>
+              <button class="command-btn" type="button" data-command="system-notepad">
+                <span>打开记事本</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="command-btn" type="button" data-command="system-cpu">
+                <span>现在 CPU 多少</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="command-btn" type="button" data-command="system-disk">
+                <span>C 盘还剩多少空间</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+
+            <div class="command-group">
+              <h3><span class="command-ico"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>自然语言待办</h3>
+              <button class="command-btn" type="button" data-command="todo-meeting">
+                <span>提醒我明天下午三点开会</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+              <button class="command-btn" type="button" data-command="todo-stove">
+                <span>半小时后叫我关火</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </button>
+            </div>
+
+            <p class="command-foot">点任意一句即可重播演示。以上为模拟效果，实际回复会随模型与设置变化。</p>
+          </aside>
+
+          <div class="desktop-frame reveal" aria-label="模拟桌面演示">
+            <div class="desktop-bar">
+              <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="desktop-title">丛雨 · 桌面实况</span>
+              <span class="demo-badge"><i></i>模拟演示 · 非录屏</span>
+            </div>
+
+            <div class="desktop-body">
+              <div class="viewport" id="demo-viewport" aria-live="polite" aria-busy="false">
+                <div class="sim-loading">
+                  <span class="sim-spinner"></span>
+                  <p>正在准备演示…</p>
+                </div>
+              </div>
+
+              <div class="chat-dock">
+                <div class="chat-head">
+                  <div class="chat-person">
+                    <span class="avatar-crop" aria-hidden="true">
+                      <img src="assets/images/characters/shendao/happy.png" alt="" width="1024" height="1024">
+                    </span>
+                    <div>
+                      <strong>丛雨</strong>
+                      <span class="chat-status"><i></i><span id="chat-status-text">在线 · 随时待命</span></span>
+                    </div>
+                  </div>
+                  <span class="chat-mode">模拟对话</span>
+                </div>
+
+                <div class="chat-log" id="demo-chat" aria-live="polite">
+                  <div class="msg msg-user">
+                    <p><span class="sr-only">你：</span>打开柚子社官网</p>
+                  </div>
+                  <div class="msg msg-bot">
+                    <span class="avatar-crop avatar-sm" aria-hidden="true">
+                      <img src="assets/images/characters/shendao/happy.png" alt="" width="1024" height="1024">
+                    </span>
+                    <p><span class="sr-only">丛雨：</span>哼，柚子社官网是吧？已经帮你打开了，自己看。</p>
+                  </div>
+                </div>
+
+                <div class="chat-composer" aria-hidden="true">
+                  <span class="composer-text">双击桌宠，输入你想说的话…</span>
+                  <span class="composer-btn"><svg class="icon"><use href="#i-mic"></use></svg></span>
+                  <span class="composer-btn is-send"><svg class="icon"><use href="#i-arrow"></use></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 02 核心功能 ============ -->
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">02 / 核心功能</span>
+            <h2>六件事，<br>交给她很<em>稳</em>。</h2>
+          </div>
+          <p class="section-lead">从日常闲聊到系统操作，丛雨把「桌面宠物」做成了真正能用的助手。该动手时动手，该闭嘴时……尽量闭嘴。</p>
+        </div>
+
+        <div class="bento">
+          <!-- AI 对话 -->
+          <article class="feature-card card-ai bento-7 reveal">
+            <div class="ai-copy">
+              <span class="feature-icon is-plum"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg></span>
+              <h3>AI 对话与工具调用</h3>
+              <p>默认接入智谱 GLM，也能换成你习惯的模型。她会自己判断该直接回答，还是调用工具把事情办掉。</p>
+              <div class="feature-tags">
+                <span>Function Calling</span>
+                <span>流式对话</span>
+                <span>OpenAI 兼容</span>
+              </div>
+            </div>
+            <div class="model-board" aria-label="支持的模型服务商">
+              <div class="model-board-head">
+                <span><i class="live-dot"></i>模型连接</span>
+                <small>OpenAI Compatible</small>
+              </div>
+              <div class="model-active">
+                <span class="model-logo">GLM</span>
+                <div>
+                  <strong>智谱 GLM</strong>
+                  <small>默认 · glm-4.5-flash</small>
+                </div>
+                <span class="model-default">默认</span>
+              </div>
+              <div class="model-grid">
+                <span>OpenAI</span>
+                <span>DeepSeek</span>
+                <span>OpenRouter</span>
+                <span>ModelScope</span>
+                <span class="is-local"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>Ollama · 本地</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 浏览器自动化 -->
+          <article class="feature-card card-browser bento-5 reveal">
+            <div class="mini-browser" aria-hidden="true">
+              <div class="mini-bar">
+                <span class="win-dots"><i></i><i></i><i></i></span>
+                <span class="mini-url">yuzusoft.com</span>
+                <span class="mini-status">已打开</span>
+              </div>
+              <div class="mini-page">
+                <span class="mini-mark">Y</span>
+                <div class="mini-lines"><i></i><i></i><i></i></div>
+                <span class="mini-cursor"><svg class="icon"><use href="#i-cursor"></use></svg></span>
+              </div>
+            </div>
+            <span class="feature-icon is-mint"><svg class="icon" aria-hidden="true"><use href="#i-browser"></use></svg></span>
+            <h3>浏览器自动化</h3>
+            <p>Playwright 操作真实 Chromium：打开网页、搜索、播放 YouTube、点击与输入，都像真人在操作。</p>
+            <div class="feature-tags">
+              <span>打开网页</span>
+              <span>搜索</span>
+              <span>播放 YouTube</span>
+              <span>点击 / 输入</span>
+            </div>
+          </article>
+
+          <!-- 屏幕视觉分析 -->
+          <article class="feature-card bento-4 reveal">
+            <div class="vision-preview" aria-hidden="true">
+              <span class="vp-window vp-a"></span>
+              <span class="vp-window vp-b"></span>
+              <span class="vp-window vp-c"></span>
+              <span class="vp-scan"></span>
+              <span class="vp-roast">又在摸鱼？</span>
+            </div>
+            <span class="feature-icon is-coral"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></span>
+            <h3>屏幕视觉分析</h3>
+            <p>截取屏幕交给视觉模型，描述画面、接住你的梗，再顺口吐槽两句。没填视觉模型时会自动停用，不会乱发截图。</p>
+            <div class="feature-tags">
+              <span>截图描述</span>
+              <span>视觉吐槽</span>
+              <span>可关闭</span>
+            </div>
+          </article>
+
+          <!-- 离线语音识别 -->
+          <article class="feature-card bento-4 reveal">
+            <div class="voice-preview" aria-hidden="true">
+              <span class="voice-mic"><svg class="icon"><use href="#i-mic"></use></svg></span>
+              <span class="waveform">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </span>
+            </div>
+            <span class="feature-icon is-gold"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+            <h3>离线语音识别</h3>
+            <p>集成 Whisper.net，点一下麦克风就能用中文和她说话。识别在本机完成，模型文件按需放置即可。</p>
+            <div class="feature-tags">
+              <span>中文语音</span>
+              <span>Whisper.net</span>
+              <span>选配模型</span>
+            </div>
+          </article>
+
+          <!-- 待办事项提醒 -->
+          <article class="feature-card bento-4 reveal">
+            <div class="todo-preview" aria-hidden="true">
+              <span class="todo-time">15:00</span>
+              <span class="todo-line"></span>
+              <div class="todo-text"><strong>开会</strong><small>到点弹窗提醒</small></div>
+              <span class="todo-bell"><svg class="icon"><use href="#i-bell"></use></svg><i></i></span>
+            </div>
+            <span class="feature-icon is-rose"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
+            <h3>待办事项提醒</h3>
+            <p>直接说「提醒我明天下午三点开会」。由 LLM 判断这句话是不是提醒，时间到弹出通知，右键菜单里还能查看、删除。</p>
+            <div class="feature-tags">
+              <span>自然语言</span>
+              <span>弹窗通知</span>
+              <span>清单管理</span>
+            </div>
+          </article>
+
+          <!-- 系统状态面板 -->
+          <article class="feature-card card-status bento-12 reveal">
+            <div class="status-copy">
+              <span class="feature-icon is-dark"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+              <h3>系统状态面板</h3>
+              <p>右键打开「系统状态」，每秒刷新 CPU、内存、GPU、网速和 C/D/E/F 磁盘占用。资源过高或电量偏低时会主动提醒；也可以在对话里直接问。</p>
+              <div class="feature-tags">
+                <span>每秒刷新</span>
+                <span>CPU / 内存 / GPU</span>
+                <span>网速与磁盘</span>
+                <span>高负载提醒</span>
+              </div>
+            </div>
+
+            <div class="status-panel" aria-label="系统状态面板示意">
+              <div class="status-head">
+                <span class="status-title"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg>系统状态</span>
+                <span class="status-live"><i></i>每 1 秒刷新</span>
+              </div>
+              <div class="status-top">
+                <div class="status-metric">
+                  <span>CPU</span>
+                  <strong>32<small>%</small></strong>
+                  <div class="meter"><i style="width:32%"></i></div>
+                </div>
+                <div class="status-metric is-mint">
+                  <span>内存</span>
+                  <strong>58<small>%</small></strong>
+                  <div class="meter"><i style="width:58%"></i></div>
+                </div>
+                <div class="status-metric is-gold">
+                  <span>GPU</span>
+                  <strong>12<small>%</small></strong>
+                  <div class="meter"><i style="width:12%"></i></div>
+                </div>
+              </div>
+              <div class="status-bottom">
+                <div class="net-card">
+                  <span>网速</span>
+                  <strong>1.8<small> MB/s</small></strong>
+                  <svg class="sparkline" viewBox="0 0 160 42" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M2 32 C18 28 22 12 38 18 S58 34 72 24 92 8 108 16 128 30 142 20 154 10 158 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M2 32 C18 28 22 12 38 18 S58 34 72 24 92 8 108 16 128 30 142 20 154 10 158 14 L158 42 L2 42Z" fill="currentColor" opacity=".12"/>
+                  </svg>
+                </div>
+                <div class="disk-list">
+                  <div class="disk-row"><span>C:</span><div class="meter"><i style="width:66%"></i></div><em>86.4G 可用</em></div>
+                  <div class="disk-row"><span>D:</span><div class="meter is-mint"><i style="width:41%"></i></div><em>312G 可用</em></div>
+                  <div class="disk-row"><span>E:</span><div class="meter is-gold"><i style="width:24%"></i></div><em>1.2T 可用</em></div>
+                  <div class="disk-row"><span>F:</span><div class="meter"><i style="width:78%"></i></div><em>108G 可用</em></div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 03 换装、表情与操作 ============ -->
+    <section class="section studio" id="studio">
+      <div class="studio-bg" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">03 / 换装与表情</span>
+            <h2>换套衣服，<br>换个<em>心情</em>。</h2>
+          </div>
+          <p class="section-lead">四套服装、五种表情，全部来自桌面端的真实帧素材。点一点，看看今天的丛雨是什么样子。</p>
+        </div>
+
+        <div class="studio-layout">
+          <div class="studio-stage reveal" id="studio-stage" data-outfit="shendao" data-expression="normal">
+            <span class="stage-arch" aria-hidden="true"></span>
+            <span class="stage-glow" aria-hidden="true"></span>
+            <span class="stage-petals" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+
+            <div class="stage-top">
+              <span class="live-pill"><i></i>LIVE PREVIEW</span>
+              <span class="stage-outfit-label" id="stage-outfit-label">神道服</span>
+            </div>
+
+            <div class="stage-char" id="stage-char">
+              <img class="stage-layer is-active" id="stage-layer-a" src="assets/images/characters/shendao/normal.png" alt="丛雨，神道服，平静表情" width="1024" height="1024" decoding="async">
+              <img class="stage-layer" id="stage-layer-b" src="assets/images/characters/shendao/happy.png" alt="" aria-hidden="true" width="1024" height="1024" decoding="async">
+            </div>
+
+            <div class="stage-bottom">
+              <span class="stage-expression-readout"><i></i><span id="stage-expression-label">表情 · 平静</span></span>
+              <span class="stage-hint">真实帧素材 · 可自由切换</span>
+            </div>
+          </div>
+
+          <div class="studio-panel reveal">
+            <div class="panel-block">
+              <div class="panel-label-row">
+                <span class="panel-label">01 / 选择服装</span>
+                <span class="panel-count">4 套</span>
+              </div>
+              <div class="outfit-grid" role="group" aria-label="选择服装">
+                <button class="outfit-btn" type="button" data-outfit="shendao" aria-pressed="true">
+                  <span class="outfit-thumb"><img src="assets/images/characters/shendao/normal.png" alt="" width="1024" height="1024" loading="lazy"></span>
+                  <span class="outfit-name">神道服<small>招牌装束</small></span>
+                </button>
+                <button class="outfit-btn" type="button" data-outfit="uniform" aria-pressed="false">
+                  <span class="outfit-thumb"><img src="assets/images/characters/uniform/normal.png" alt="" width="1024" height="1024" loading="lazy"></span>
+                  <span class="outfit-name">学生制服<small>蓝白水手服</small></span>
+                </button>
+                <button class="outfit-btn" type="button" data-outfit="yukata" aria-pressed="false">
+                  <span class="outfit-thumb"><img src="assets/images/characters/yukata/normal.png" alt="" width="1024" height="1024" loading="lazy"></span>
+                  <span class="outfit-name">浴衣<small>夏夜花纹</small></span>
+                </button>
+                <button class="outfit-btn" type="button" data-outfit="casual" aria-pressed="false">
+                  <span class="outfit-thumb"><img src="assets/images/characters/casual/normal.png" alt="" width="1024" height="1024" loading="lazy"></span>
+                  <span class="outfit-name">常服<small>日常出门</small></span>
+                </button>
+              </div>
+              <p class="outfit-desc" id="outfit-desc">蝴蝶结与神道装束，是她最常穿的招牌模样。蝴蝶结一甩，就知道她要开始指挥你了。</p>
+            </div>
+
+            <div class="panel-block">
+              <div class="panel-label-row">
+                <span class="panel-label">02 / 选择表情</span>
+                <button class="reset-expression" id="reset-expression" type="button" disabled>恢复平静</button>
+              </div>
+              <div class="expression-grid" role="group" aria-label="选择表情">
+                <button class="expr-btn" type="button" data-expression="happy" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-face-happy"></use></svg><span>开心</span>
+                </button>
+                <button class="expr-btn" type="button" data-expression="angry" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-face-angry"></use></svg><span>生气</span>
+                </button>
+                <button class="expr-btn" type="button" data-expression="shy" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-face-shy"></use></svg><span>害羞</span>
+                </button>
+                <button class="expr-btn" type="button" data-expression="surprise" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-face-surprise"></use></svg><span>惊讶</span>
+                </button>
+                <button class="expr-btn" type="button" data-expression="dislike" aria-pressed="false">
+                  <svg class="icon" aria-hidden="true"><use href="#i-face-dislike"></use></svg><span>嫌弃</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-block controls-block">
+              <div class="panel-label-row">
+                <span class="panel-label">03 / 怎么和她相处</span>
+                <span class="panel-count">5 个手势</span>
+              </div>
+              <ul class="control-list">
+                <li class="control-item">
+                  <span class="control-icon"><svg class="icon" aria-hidden="true"><use href="#i-cursor"></use></svg></span>
+                  <div><strong>双击角色</strong><small>打开输入框，直接打字聊天</small></div>
+                </li>
+                <li class="control-item">
+                  <span class="control-icon"><svg class="icon" aria-hidden="true"><use href="#i-mouse"></use></svg></span>
+                  <div><strong>右键点击</strong><small>打开功能菜单：换装、模型、待办、系统状态</small></div>
+                </li>
+                <li class="control-item">
+                  <span class="control-icon"><svg class="icon" aria-hidden="true"><use href="#i-drag"></use></svg></span>
+                  <div><strong>按住拖曳</strong><small>把她移到桌面任意位置</small></div>
+                </li>
+                <li class="control-item">
+                  <span class="control-icon"><svg class="icon" aria-hidden="true"><use href="#i-zoom"></use></svg></span>
+                  <div><strong>缩放模式 + Shift + 滚轮</strong><small>先在菜单开启缩放模式，再调整大小</small></div>
+                </li>
+                <li class="control-item">
+                  <span class="control-icon"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+                  <div><strong>点击麦克风</strong><small>开始 / 停止录音（需放置语音模型）</small></div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 04 下载专区 ============ -->
+    <section class="section download" id="download">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="section-kicker">04 / 下载</span>
+          <h2>准备好带她<em>回家</em>了吗？</h2>
+          <p class="section-lead">免费、开源、一个压缩包。下载前花 30 秒核对下面的信息，安装会顺利很多。</p>
+        </div>
+
+        <div class="download-card reveal">
+          <div class="download-main">
+            <div class="download-badge-row">
+              <span class="version-pill"><i></i>v3.0.0 · 正式版</span>
+              <span class="release-date">发布于 2026-12-22</span>
+            </div>
+            <h3>丛雨 AI 桌宠 · Windows 64 位</h3>
+            <p class="download-lead">解压即用。首次启动会自动下载 Chromium，并弹出「自定义模型」窗口，带你完成模型配置。</p>
+
+            <div class="download-cta-row">
+              <a class="btn btn-primary btn-download-lg" href="https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span>下载 Desktop-pet.zip</span>
+                <span class="btn-chip">138 MB</span>
+              </a>
+              <a class="btn btn-soft" href="https://github.com/TigerFong/Desktop-pet/releases/tag/v3.0.0" target="_blank" rel="noopener">
+                <svg class="icon icon-solid" aria-hidden="true"><use href="#i-github"></use></svg>
+                在 GitHub 查看 Release
+              </a>
+            </div>
+
+            <div class="download-facts">
+              <div class="fact">
+                <span>版本号</span>
+                <strong>v3.0.0</strong>
+                <small>正式版 · MIT 许可</small>
+              </div>
+              <div class="fact">
+                <span>文件大小</span>
+                <strong>138 MB</strong>
+                <small>144,195,195 字节</small>
+              </div>
+              <div class="fact">
+                <span>操作系统</span>
+                <strong>Windows 10 / 11</strong>
+                <small>仅限 64 位</small>
+              </div>
+              <div class="fact">
+                <span>运行环境</span>
+                <strong>.NET 10</strong>
+                <small>需 Desktop Runtime</small>
+              </div>
+            </div>
+
+            <div class="runtime-banner">
+              <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+              <p><strong>启动前请先确认已安装 .NET 10 桌面运行时。</strong>当前压缩包为框架依赖版，没有它程序无法启动；安装一次即可。已安装可跳过。</p>
+              <a href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">获取运行时 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+            </div>
+
+            <div class="checksum-box">
+              <div class="checksum-head">
+                <span><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>SHA-256 校验码</span>
+                <button class="copy-btn" type="button" data-copy-value="3662da455cdfeeffd9a0df5f62924d636f8472b9cd056c249a22a2c228c89733" aria-label="复制 SHA-256 校验码">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                  <span class="copy-label">复制校验码</span>
+                </button>
+              </div>
+              <code class="checksum-value">3662da455cdfeeffd9a0df5f62924d636f8472b9cd056c249a22a2c228c89733</code>
+              <p class="checksum-note">下载后可在 PowerShell 运行 <code>Get-FileHash .\Desktop-pet.zip -Algorithm SHA256</code>，比对结果一致再解压。</p>
+            </div>
+          </div>
+
+          <aside class="download-side" aria-label="安全与信任说明">
+            <div class="download-mascot">
+              <img src="assets/images/hero/heart.png" alt="丛雨比心" width="1024" height="1024" loading="lazy" decoding="async">
+              <p class="mascot-bubble">认准 v3.0.0，别下到奇怪的东西哦。</p>
+            </div>
+
+            <div class="trust-item">
+              <span class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+              <div>
+                <h4>关于 Windows SmartScreen 提示</h4>
+                <p>程序尚未购买代码签名证书。若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可。不放心可以先核对 SHA-256，或自行从源码构建。</p>
+              </div>
+            </div>
+
+            <div class="trust-item">
+              <span class="trust-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+              <div>
+                <h4>API Key 不会明文保存</h4>
+                <p>密钥通过 Windows DPAPI 加密，存放在 <code>%APPDATA%\CongYuPet\apikeys.dat</code>。配置写入 <code>modelconfig.json</code>，其中不含 Key。</p>
+              </div>
+            </div>
+
+            <div class="trust-item">
+              <span class="trust-icon"><svg class="icon icon-solid" aria-hidden="true"><use href="#i-github"></use></svg></span>
+              <div>
+                <h4>开源可查</h4>
+                <p>全部代码以 MIT 许可公开在 GitHub，欢迎自行审计、提 Issue 或参与改进。</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 更新日志 -->
+        <div class="changelog" id="changelog">
+          <div class="changelog-head reveal">
+            <div>
+              <span class="section-kicker">CHANGELOG</span>
+              <h3>v3.0.0 更新日志</h3>
+            </div>
+            <a class="text-link" href="https://github.com/TigerFong/Desktop-pet/releases" target="_blank" rel="noopener">查看全部版本 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          </div>
+
+          <div class="changelog-grid">
+            <article class="changelog-card reveal">
+              <h4><span class="log-badge">NEW</span>这一版新增</h4>
+              <ul>
+                <li><strong>系统状态面板：</strong>实时查看 CPU、内存、GPU、网速与 C/D/E/F 磁盘占用，每秒自动刷新；高负载或低电量时主动提醒。</li>
+                <li><strong>对话查询系统状态：</strong>可以直接问「现在 CPU 多少」「C 盘还剩多少空间」，不用自己开面板。</li>
+                <li><strong>解压即用的发布包：</strong>整理为 <code>Desktop-pet.zip</code>，内置 Playwright 与 Whisper 运行时文件，不用再自己拼输出目录。</li>
+              </ul>
+            </article>
+            <article class="changelog-card reveal">
+              <h4><span class="log-badge is-soft">INCLUDED</span>本版包含与整理</h4>
+              <ul>
+                <li><strong>模型配置：</strong>首次启动弹出「自定义模型」窗口，支持智谱 GLM、OpenAI、DeepSeek、OpenRouter、ModelScope 与 Ollama 本地模型，可一键测试连接。</li>
+                <li><strong>待办与提醒：</strong>由 LLM 判断自然语言提醒，时间到弹窗通知，右键菜单可管理清单。</li>
+                <li><strong>换装与表情：</strong>四套服装、五种表情与逐帧动作演出，配合好感度系统与 HMAC-SHA256 防篡改。</li>
+                <li><strong>文档更新：</strong>README 补充自定义模型、DPAPI 密钥存储、语音模型与发布注意事项。</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 05 三步上手 ============ -->
+    <section class="section start" id="start">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">05 / 快速上手</span>
+            <h2>三步，<br>第一次就<em>顺利跑起来</em>。</h2>
+          </div>
+          <p class="section-lead">不用读完整本手册。跟着下面三步做，几分钟后丛雨就会出现在你的桌面上。</p>
+        </div>
+
+        <div class="prereq-banner reveal">
+          <span class="prereq-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+          <div class="prereq-text">
+            <strong>开始前，先确认已安装 .NET 10 Desktop Runtime</strong>
+            <span>当前 v3.0.0 发布包是框架依赖版，需要它才能启动。安装一次即可，已安装请直接跳到第 1 步。</span>
+          </div>
+          <a class="btn-prereq" href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">
+            下载 .NET 10 运行时 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+          </a>
+        </div>
+
+        <div class="steps">
+          <article class="step-card reveal">
+            <div class="step-top">
+              <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+              <span class="step-num" aria-hidden="true">01</span>
+            </div>
+            <h3>解压到普通文件夹</h3>
+            <p>把压缩包解压到桌面、文档或其他你有写入权限的目录，例如 <code>D:\Apps\DesktopPet</code>。保留 <code>Frames</code>、<code>.playwright</code>、<code>runtimes</code> 等文件夹，不要只单独移动 exe。</p>
+            <div class="step-warning">
+              <svg class="icon" aria-hidden="true"><use href="#i-warning"></use></svg>
+              <span><strong>不要放进 Program Files</strong>存档写在程序所在目录，那里没有写入权限，会导致设置与好感度无法保存。</span>
+            </div>
+          </article>
+
+          <article class="step-card reveal">
+            <div class="step-top">
+              <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span>
+              <span class="step-num" aria-hidden="true">02</span>
+            </div>
+            <h3>启动并配置模型</h3>
+            <p>双击 <code>AI桌寵.exe</code>。首次启动会弹出「自定义模型」窗口：选择服务商 → 填入 API Key → 点「测试连接」→ 保存即可。用 Ollama 本地模型时，API Key 可以留空。</p>
+            <div class="step-note">默认服务商是智谱 GLM；也可以选 OpenAI、DeepSeek、OpenRouter、ModelScope 或 Ollama。视觉模型留空时，截图分析会自动停用。</div>
+          </article>
+
+          <article class="step-card reveal">
+            <div class="step-top">
+              <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+              <span class="step-num" aria-hidden="true">03</span>
+            </div>
+            <h3>（选配）开启语音</h3>
+            <p>把下载好的 <code>ggml-small.bin</code> 放到与 <code>AI桌寵.exe</code> 同一层目录，重启后点击麦克风就能用中文说话。不放也不影响其他功能。</p>
+            <div>
+              <a class="btn btn-soft btn-small" href="https://huggingface.co/sandrohanea/whisper.net/resolve/main/classic/ggml-small.bin" target="_blank" rel="noopener">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                下载 ggml-small.bin
+              </a>
+              <span class="step-file-note">约 460 MB · 来自 Hugging Face</span>
+            </div>
+          </article>
+        </div>
+
+        <p class="start-footnote reveal">
+          <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+          首次启动会自动下载约 150 MB 的 Chromium，稍等一会儿是正常的。
+          <a href="#faq">查看常见问题 <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ 06 环境与 FAQ ============ -->
+    <section class="section faq" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="section-kicker">06 / 环境与常见问题</span>
+            <h2>开始之前，<br>你可能想<em>问</em>。</h2>
+          </div>
+          <p class="section-lead">把最容易卡住的地方先说清楚。如果这里没有你的问题，欢迎到 GitHub 提 Issue。</p>
+        </div>
+
+        <div class="faq-layout">
+          <aside class="req-card reveal" aria-label="运行环境需求">
+            <h3>运行环境</h3>
+            <ul class="req-list">
+              <li>
+                <span class="req-icon"><svg class="icon" aria-hidden="true"><use href="#i-browser"></use></svg></span>
+                <div><strong>Windows 10 / 11（64 位）</strong><span>不支持 32 位系统，也不支持 macOS / Linux。</span></div>
+              </li>
+              <li>
+                <span class="req-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+                <div><strong>.NET 10 Desktop Runtime</strong><span>必须安装。当前发布包为框架依赖版，需 Windows x64 桌面运行时。</span></div>
+              </li>
+              <li>
+                <span class="req-icon"><svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg></span>
+                <div><strong>网络连接</strong><span>调用云端模型与首次下载 Chromium 时需要；用 Ollama 本地模型可离线对话。</span></div>
+              </li>
+              <li>
+                <span class="req-icon"><svg class="icon" aria-hidden="true"><use href="#i-mic"></use></svg></span>
+                <div><strong>麦克风（选配）</strong><span>只有使用语音输入时才需要，并需另放 Whisper 模型。</span></div>
+              </li>
+              <li>
+                <span class="req-icon"><svg class="icon" aria-hidden="true"><use href="#i-disk"></use></svg></span>
+                <div><strong>磁盘空间</strong><span>建议预留 1 GB 以上：程序本体、Chromium 与可选语音模型。</span></div>
+              </li>
+            </ul>
+            <a class="btn" href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              获取 .NET 10 桌面运行时
+            </a>
+            <p class="req-note">不要求独立显卡。视觉模型与本地大模型的速度，取决于你选择的服务商或本机配置。</p>
+          </aside>
+
+          <div class="faq-list reveal">
+            <details class="faq-item" open>
+              <summary>
+                <span class="faq-q"><span class="faq-index">01</span>第一次打开为什么比较慢？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>因为 Playwright 会在后台自动联网下载约 150 MB 的 Chromium，存放在 <code>%LOCALAPPDATA%\ms-playwright</code>。保持网络畅通，等它下载完成即可；之后再启动就会快很多。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span class="faq-q"><span class="faq-index">02</span>好感度改不动／归零怎么办？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>好感度保存在程序目录的 <code>favorability.dat</code> 里，格式是「数值 + HMAC-SHA256 签名」。手动改数值会让签名对不上，程序启动时会判定为篡改并归零。</p>
+                <p>想合法调整，请使用项目源码中的 <code>PetDevTool.exe</code>（放到桌宠同目录、关闭桌宠后运行）；或者老老实实每日签到、多和她聊天。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span class="faq-q"><span class="faq-index">03</span>提示「Windows 已保护你的电脑」是病毒吗？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>不是。这是因为程序还没有购买代码签名证书，Windows SmartScreen 对陌生开发者会默认拦截。点弹窗里的「更多信息」→「仍要运行」即可。</p>
+                <p>如果仍不放心，可以先按页面上的 SHA-256 校验码核对压缩包，或直接克隆源码自行构建。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span class="faq-q"><span class="faq-index">04</span>还需要单独安装 .NET 吗？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>需要。当前 v3.0.0 的 <code>Desktop-pet.zip</code> 是框架依赖版，请先安装 <a href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 Desktop Runtime（Windows x64）</a>。安装一次即可，之后启动不再需要重复安装。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span class="faq-q"><span class="faq-index">05</span>语音按钮点了没反应？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>通常是还没有放置语音模型。请下载 <code>ggml-small.bin</code>（约 460 MB），确保文件名完全一致，并放在与 <code>AI桌寵.exe</code> 同一层目录，然后重启桌宠。语音是选配功能，不装不影响其他能力。</p>
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span class="faq-q"><span class="faq-index">06</span>说「看看我的屏幕」没有反应？</span>
+                <span class="faq-chevron"><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              </summary>
+              <div class="faq-answer">
+                <p>视觉功能需要单独填写「视觉模型」。右键桌宠 →「自定义模型」，填好支持图片输入的视觉模型（默认是 <code>glm-4.6v-flash</code>），点「测试连接」通过后保存即可。视觉模型留空时，截图分析会自动停用，这是有意设计的隐私保护。</p>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 开发者专区 -->
+        <div class="dev-zone reveal">
+          <details class="dev-details">
+            <summary>
+              <div class="dev-summary-main">
+                <span class="dev-kicker">FOR DEVELOPERS</span>
+                <h3>开发者专区</h3>
+                <span>构建命令、发布注意事项、SystemPrompt.txt 自定义与 PetDevTool.exe 说明。</span>
+              </div>
+              <span class="dev-toggle"><span class="dev-toggle-open">展开查看</span><span class="dev-toggle-close">收起内容</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+            </summary>
+            <div class="dev-body">
+              <article class="dev-card">
+                <h4>从源码构建与发布</h4>
+                <p>环境：.NET 10 SDK、Visual Studio 2022（建议）。首次构建先还原依赖：</p>
+                <pre><button class="code-copy" type="button" data-copy-target="code-build">复制</button><code id="code-build">git clone https://github.com/TigerFong/Desktop-pet.git
+cd Desktop-pet/Desktop-pet/AI桌寵
+dotnet restore
+dotnet build
+dotnet run</code></pre>
+                <p>发布给他人使用（在仓库根目录执行）：</p>
+                <pre><button class="code-copy" type="button" data-copy-target="code-publish">复制</button><code id="code-publish"># 框架依赖发布（推荐）：目标机需安装 .NET 10 Desktop Runtime
+dotnet publish "Desktop-pet/AI桌寵/AI桌寵.csproj" -c Release -r win-x64 --self-contained false -o publish
+
+# 自包含发布：免装运行时，但体积更大
+dotnet publish "Desktop-pet/AI桌寵/AI桌寵.csproj" -c Release -r win-x64 --self-contained true -o publish</code></pre>
+                <div class="callout">当前 v3.0.0 的 <code>Desktop-pet.zip</code> 采用框架依赖方式，因此必须提醒用户安装 .NET 10 Desktop Runtime。</div>
+              </article>
+
+              <article class="dev-card">
+                <h4>为什么不能用 PublishSingleFile / PublishTrimmed？</h4>
+                <ul>
+                  <li><strong>不要使用单文件（PublishSingleFile）：</strong>Playwright 依赖输出目录下的 <code>.playwright/</code> 与 <code>playwright.ps1</code>，Whisper.net.Runtime 依赖 <code>runtimes/win-x64/</code> 原生库，打成单文件会丢失这些文件。</li>
+                  <li><strong>不要使用裁剪（PublishTrimmed）：</strong>裁剪可能移除反射、资源或序列化相关代码，导致 WPF 界面、模型调用或工具调用在运行时出错。</li>
+                </ul>
+                <p>发布前后确认输出目录包含：<code>Frames/</code>、<code>SystemPrompt.txt</code>、<code>.playwright/</code>、<code>playwright.ps1</code>、<code>runtimes/</code>。</p>
+                <div class="callout">发布到<strong>全新空目录</strong>，不要直接拷贝 <code>bin\Release</code>，否则会带上本机的 <code>favorability.dat</code>、<code>todos.json</code>、<code>last_checkin.txt</code> 与 <code>*.pdb</code>。确认 <code>appsettings.json</code> 的 <code>ApiKey</code> 为空，且不要打包 <code>%APPDATA%\CongYuPet</code> 下的密钥与配置。</div>
+              </article>
+
+              <article class="dev-card">
+                <h4>自定义 SystemPrompt.txt</h4>
+                <p>编辑与 <code>AI桌寵.exe</code> 同层的 <code>SystemPrompt.txt</code>，就能调整丛雨的角色设定、说话语气与行为规则。文件不存在时，程序会加载内置默认提示词。</p>
+                <p>建议使用 UTF-8 编码保存。改坏了直接删除该文件即可恢复默认；发布时记得把调整好的版本一并放进输出目录。</p>
+                <p class="dev-tip">小提示：<code>appsettings.json</code> 只作为默认配置。读取优先级为：环境变量 &gt; <code>%APPDATA%\CongYuPet\modelconfig.json</code> &gt; 程序目录 <code>appsettings.json</code> &gt; 内置默认值。</p>
+              </article>
+
+              <article class="dev-card">
+                <h4>PetDevTool.exe：合法调整好感度</h4>
+                <p>项目内附带的独立 WinForms 工具，用来生成带正确 HMAC-SHA256 签名的好感度存档，避免手动改档触发防篡改归零。</p>
+                <ol>
+                  <li>将 <code>PetDevTool.exe</code> 复制到与桌宠 <code>.exe</code> 相同的文件夹。</li>
+                  <li>关闭桌宠。</li>
+                  <li>运行 <code>PetDevTool.exe</code>，输入新的好感度数值（0–999）。</li>
+                  <li>重新启动桌宠，数值生效。</li>
+                </ol>
+                <div class="callout">工具中的 <code>FavorabilitySecret</code> 与 <code>FavorabilityFilePath</code> 必须与主程序完全一致。v3.0.0 发布包未附带 <code>PetDevTool.exe</code>，需从源码中的 <code>Desktop-pet/PetDevTool</code> 项目构建。</div>
+              </article>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 页脚 ============ -->
+  <footer class="site-footer">
+    <span class="footer-watermark" aria-hidden="true">丛雨</span>
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand-col">
+          <a class="brand footer-brand" href="#top" aria-label="回到页面顶部">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32"><g fill="currentColor"><circle cx="16" cy="7.2" r="5"/><circle cx="23.6" cy="12.8" r="5"/><circle cx="20.8" cy="21.8" r="5"/><circle cx="11.2" cy="21.8" r="5"/><circle cx="8.4" cy="12.8" r="5"/><circle cx="16" cy="15.4" r="3.1" fill="#f4c56b"/></g></svg>
+            </span>
+            <span class="brand-text">丛雨 <span>AI 桌宠</span></span>
+          </a>
+          <p>不只聊天，还能帮你操作电脑。一个用 .NET 10 + WPF 写的开源桌面宠物，会继续慢慢长大。</p>
+          <div class="footer-badges">
+            <span>v3.0.0</span><span>Windows 64 位</span><span>MIT License</span>
+          </div>
+        </div>
+
+        <div class="footer-col">
+          <h4>探索</h4>
+          <a href="#demo">互动演示</a>
+          <a href="#features">核心功能</a>
+          <a href="#studio">换装与表情</a>
+          <a href="#download">下载专区</a>
+          <a href="#start">三步上手</a>
+          <a href="#faq">常见问题</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>资源</h4>
+          <a href="https://github.com/TigerFong/Desktop-pet" target="_blank" rel="noopener">GitHub 仓库 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          <a href="https://github.com/TigerFong/Desktop-pet/releases" target="_blank" rel="noopener">Release 与历史版本 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          <a href="https://github.com/TigerFong/Desktop-pet/issues" target="_blank" rel="noopener">问题反馈 Issue <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          <a href="https://github.com/TigerFong/Desktop-pet/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可证 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          <a href="https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0" target="_blank" rel="noopener">.NET 10 桌面运行时 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 丛雨 AI 桌宠 · 以 MIT 许可开源</span>
+        <span>本页互动演示为模拟效果，实际表现以桌面端与所选模型为准。</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 移动端悬浮下载条 -->
+  <div class="mobile-download-bar" id="mobile-download-bar" aria-hidden="true">
+    <div>
+      <strong>丛雨 AI 桌宠 v3.0.0</strong>
+      <small>138 MB · Windows 10/11 64 位</small>
+    </div>
+    <a class="btn btn-primary" href="https://github.com/TigerFong/Desktop-pet/releases/download/v3.0.0/Desktop-pet.zip">
+      <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+      免费下载
+    </a>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
