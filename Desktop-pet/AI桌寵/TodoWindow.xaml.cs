@@ -1,46 +1,79 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace SmartDesktopPet
 {
+    /// <summary>
+    /// 待辦事項清單視窗：只負責查看與刪除，新增提醒改在對話框裡直接跟叢雨說
+    /// </summary>
     public partial class TodoWindow : Window
     {
-        public string TaskName { get; private set; } = "";
-        public string ReminderTimeStr { get; private set; } = "";
-
-        public TodoWindow()
+        public class TodoDisplayItem
         {
-            InitializeComponent();
+            public MainWindow.TodoItem Source { get; }
+            public string Task => Source.Task;
+            public string TimeText { get; }
 
-            // 預設填入當前時間之後的 1 小時作為範例提示
-            TimeInputBox.Text = DateTime.Now.AddHours(1).ToString("yyyy/MM/dd/HH/mm");
+            public TodoDisplayItem(MainWindow.TodoItem source)
+            {
+                Source = source;
+                if (DateTime.TryParseExact(source.ReminderTimeStr, "yyyy/MM/dd/HH/mm",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime target))
+                {
+                    string[] weekdays = { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
+                    TimeText = target.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "（" + weekdays[(int)target.DayOfWeek] + "）";
+                }
+                else
+                {
+                    TimeText = source.ReminderTimeStr;
+                }
+            }
         }
 
-        private void ConfirmButton_Click(object sender, RoutedEventArgs e)
+        private readonly ObservableCollection<TodoDisplayItem> _items = new ObservableCollection<TodoDisplayItem>();
+        private readonly Action<MainWindow.TodoItem>? _onDelete;
+
+        public TodoWindow(List<MainWindow.TodoItem> items, Action<MainWindow.TodoItem>? onDelete = null)
         {
-            string task = TaskInputBox.Text.Trim();
-            string timeStr = TimeInputBox.Text.Trim();
+            InitializeComponent();
+            _onDelete = onDelete;
 
-            if (string.IsNullOrEmpty(task))
+            foreach (var item in items)
             {
-                // 🌸 明確指定使用 System.Windows.MessageBox 避免混淆
-                System.Windows.MessageBox.Show("請輸入待辦事項名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                _items.Add(new TodoDisplayItem(item));
             }
 
-            if (!DateTime.TryParseExact(timeStr, "yyyy/MM/dd/HH/mm",
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out _))
+            TodoList.ItemsSource = _items;
+            UpdateEmptyState();
+        }
+
+        private void UpdateEmptyState()
+        {
+            EmptyHint.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void DeleteItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is System.Windows.Controls.Button button && button.Tag is TodoDisplayItem item)
             {
-                // 🌸 明確指定使用 System.Windows.MessageBox 避免混淆
-                System.Windows.MessageBox.Show("時間格式錯誤！請依照 yyyy/MM/dd/HH/mm 格式輸入（例如：2026/06/08/15/30）", "格式錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                _items.Remove(item);
+                _onDelete?.Invoke(item.Source);
+                UpdateEmptyState();
             }
+        }
 
-            TaskName = task;
-            ReminderTimeStr = timeStr;
+        private void Header_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+                DragMove();
+        }
 
-            DialogResult = true;
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
             Close();
         }
     }

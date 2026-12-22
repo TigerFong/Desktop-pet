@@ -23,17 +23,17 @@ namespace SmartDesktopPet
     ///   pose_wave_1 / pose_wave_2 / pose_cheer / pose_think / pose_greet / pose_hips / pose_heart —— 动作帧
     ///
     /// 何时用什么（MainWindow 的调用约定）：
-    ///   启动 / 打招呼   → PlayGreeting()：双帧挥手（wave，pose_wave_1 ↔ pose_wave_2 每 280ms 切换）
-    ///   换装完成        → PlayGreet()：优雅问好（pose_greet + 鞠躬位移）
-    ///   单击角色        → OnPetClicked()：普通状态随机互动动作；情绪状态重演对应情绪动作
-    ///   AI 思考中       → SetThinking(true)：托腮思考（pose_think +「?」循环），回复到来后自动切到情绪动作
+    ///   启动 / 打招呼   → PlayGreeting(delay)：延迟片刻后双帧挥手（wave，pose_wave_1 ↔ pose_wave_2 每 280ms 切换）
+    ///   换装完成        → PlayGreet(delay)：淡入新衣服后优雅问好（pose_greet + 鞠躬位移）
+    ///   单击角色        → OnPetClicked()：普通状态随机轻互动（不乱冒生气青筋）；情绪状态在冷却外重演对应动作
+    ///   AI 思考中       → SetThinking(true)：延迟 0.45s 后再托腮思考（pose_think +「?」循环），避免秒回时画面抽搐
     ///   情绪变化        → SetExpression(expr, true)：
     ///                       happy    → 欢呼 pose_cheer + overlay_happy（蹦跳 + 星星）
     ///                       angry    → 叉腰 pose_hips  + overlay_angry（甩头 + 青筋）
     ///                       shy      → 比心 pose_heart + overlay_shy  （摇晃 + 爱心）
     ///                       surprise → surprise 帧（跳起 +「!」+ 放射线）
     ///                       dislike  → dislike 帧（下沉 + 汗线）
-    ///   待机空闲        → 每 9~16 秒偶尔托腮发呆 / 叉腰站一会儿；平静时零闪烁眨眼 + 轻微呼吸
+    ///   待机空闲        → 每 28~50 秒偶尔托腮 / 叉腰 / 轻挥（纯姿势不带怒气青筋或疑问特效）；平静时零闪烁眨眼 + 轻微呼吸
     ///   拖拽            → 身体顺着惯性倾斜，松手挤压回弹
     /// </summary>
     internal sealed class PetAnimator
@@ -45,6 +45,14 @@ namespace SmartDesktopPet
         private const double DipDur = 0.24;      // 动作切入的「下蹲—弹起」过场
         private const double WaveToggle = 0.28;  // 挥手双帧间隔
         private const double LandDur = 0.45;     // 拖拽落地挤压回弹
+        private const double ThinkDelay = 0.45;  // AI 思考延迟进入托腮，避免秒回抽搐
+        private const double ExprCooldown = 3.0; // 同情绪连续触发防抖（秒）
+        private const double IdleMinFirst = 18.0;
+        private const double IdleSpanFirst = 12.0;
+        private const double IdleMin = 28.0;
+        private const double IdleSpan = 22.0;
+        private const double IdleAfterActionMin = 24.0;
+        private const double IdleAfterActionSpan = 18.0;
 
         private sealed class Slot
         {
@@ -92,9 +100,17 @@ namespace SmartDesktopPet
         // 眨眼
         private double _nextBlinkAt = 2.6, _blinkStart;
 
-        // 待机小动作
-        private double _nextIdleAt = 9.0;
+        // 待机小动作与延迟触发
+        private double _nextIdleAt = 20.0;
         private string _lastClickAction = "";
+        private string _lastIdleAction = "";
+        private double _thinkEnterAt = -1;
+        private double _lastEmotionActionAt = -10;
+        private string _lastEmotionActionExpr = "";
+        private string _pendingMode = "";
+        private double _pendingDur;
+        private double _pendingAt = -1;
+        private bool _pendingWithFx = true;
 
         // 拖拽
         private bool _dragging, _dragOnPet, _dragMoved;
@@ -147,7 +163,12 @@ namespace SmartDesktopPet
             _blinkOverlay.Opacity = 0;
             _blinkStart = 0;
             _nextBlinkAt = now + 2.6;
-            _nextIdleAt = now + 9.0 + _rng.NextDouble() * 6.0;
+            _nextIdleAt = now + IdleMinFirst + _rng.NextDouble() * IdleSpanFirst;
+            _thinkEnterAt = -1;
+            _pendingAt = -1;
+            _pendingMode = "";
+            _lastEmotionActionAt = -10;
+            _lastEmotionActionExpr = "";
             _lastTick = now;
             _dragLean = 0; _dragDx = 0; _dragging = false; _landStart = -10;
 
@@ -285,14 +306,24 @@ namespace SmartDesktopPet
         }
 
         // ---------------------------------------------------------------- 对外触发
+        /// <summary>在角色旁飄出好感度加減分提示（+2 ♥ / -2 💔）</summary>
+        public void ShowFavorPopup(int delta, string? label = null) => _fx.ShowFavorPopup(delta, label);
+
         /// <summary>表情变化。animate=true 且非普通表情时播放对应情绪动作 + 漫画特效，结束后停留在该表情帧。</summary>
         public void SetExpression(string expr, bool animate)
         {
             double now = Now;
+            bool sameExpr = expr == _expr;
             _expr = expr;
             _thinking = false;
+            _thinkEnterAt = -1;
+            _pendingAt = -1;
+            _pendingMode = "";
             if (animate && expr != "normal")
             {
+                // 同情绪短时间内不重复下蹲弹起 + 爆特效
+                if (sameExpr && expr == _lastEmotionActionExpr && (now - _lastEmotionActionAt) < ExprCooldown)
+                    return;
                 StartEmotionAction(expr, now);
             }
             else
@@ -300,11 +331,11 @@ namespace SmartDesktopPet
                 _mode = ""; _modeIsAction = false; _modeDur = 0; _actionOverlay = "";
                 ClearFx();
                 Show(expr, "", FadeExpr, now);
-                _nextIdleAt = now + 9.0 + _rng.NextDouble() * 6.0;
+                _nextIdleAt = now + IdleAfterActionMin + _rng.NextDouble() * IdleAfterActionSpan;
             }
         }
 
-        /// <summary>AI 思考中：托腮思考保持（「?」循环弹出），结束后回到当前表情帧。</summary>
+        /// <summary>AI 思考中：延迟 0.45s 后再托腮思考（「?」循环弹出），避免秒回时画面抽搐；结束后回到当前表情帧。</summary>
         public void SetThinking(bool thinking)
         {
             double now = Now;
@@ -312,45 +343,72 @@ namespace SmartDesktopPet
             {
                 if (_thinking) return;
                 _thinking = true;
-                _mode = "think"; _modeIsAction = false; _modeDur = 0; _modeStart = now; _actionOverlay = "";
-                PlayFx("think", now);
-                StartDip("pose_think", "", now);
+                _thinkEnterAt = now + ThinkDelay;
             }
             else
             {
                 if (!_thinking) return;
                 _thinking = false;
-                if (_mode == "think")
+                _thinkEnterAt = -1;
+                if (_mode == "think" && !_modeIsAction)
                 {
                     _mode = "";
                     ClearFx();
                     Show(_expr, "", FadeExpr, now);
+                    _nextIdleAt = now + IdleAfterActionMin + _rng.NextDouble() * IdleAfterActionSpan;
                 }
             }
         }
 
-        /// <summary>应用启动时的招呼：双帧挥手。</summary>
-        public void PlayGreeting() => PlayAction("wave", 3.0, "", Now);
+        /// <summary>应用启动时的招呼：延迟片刻后双帧挥手，避免窗口刚出现动作就演完。</summary>
+        public void PlayGreeting(double delay = 0.6)
+        {
+            if (delay <= 0)
+            {
+                PlayAction("wave", 2.8, "", Now, withFx: false);
+                return;
+            }
+            _pendingMode = "wave";
+            _pendingDur = 2.8;
+            _pendingWithFx = false;
+            _pendingAt = Now + delay;
+        }
 
-        /// <summary>换装完成：优雅问好（展示新衣服）。</summary>
-        public void PlayGreet() => PlayAction("greet", 2.2, "", Now);
+        /// <summary>换装完成：等淡入完成后优雅问好（展示新衣服）。</summary>
+        public void PlayGreet(double delay = 0.22)
+        {
+            if (delay <= 0)
+            {
+                PlayAction("greet", 2.2, "", Now, withFx: false);
+                return;
+            }
+            _pendingMode = "greet";
+            _pendingDur = 2.2;
+            _pendingWithFx = false;
+            _pendingAt = Now + delay;
+        }
 
-        /// <summary>单击角色（没有拖动）：普通状态下随机互动动作，情绪状态下重演对应情绪动作。</summary>
+        /// <summary>单击角色（没有拖动）：普通状态下随机轻互动（不乱冒生气青筋）；情绪状态下在冷却外重演对应动作。</summary>
         public void OnPetClicked()
         {
             double now = Now;
-            if (_dipping) return;
+            if (_dipping || _thinking) return;
+            if (_modeIsAction && now - _modeStart < 1.0) return;  // 防连点抽搐
             if (_expr != "normal")
             {
+                if (_expr == _lastEmotionActionExpr && (now - _lastEmotionActionAt) < 1.5) return;
                 StartEmotionAction(_expr, now);
                 return;
             }
-            string[] pool = { "wave", "greet", "heart", "cheer", "hips", "think" };
+            string[] pool = { "wave", "greet", "think", "hips", "cheer", "heart" };
             int idx = _rng.Next(pool.Length);
             if (pool[idx] == _lastClickAction)
                 idx = (idx + 1 + _rng.Next(pool.Length - 1)) % pool.Length;
-            _lastClickAction = pool[idx];
-            PlayAction(pool[idx], DurationFor(pool[idx]), "", now);
+            string pick = pool[idx];
+            _lastClickAction = pick;
+            // 普通单击时，hips 不冒生气青筋，think 不冒问号，避免无端像生气或困惑
+            bool withFx = pick == "cheer" || pick == "heart";
+            PlayAction(pick, DurationFor(pick), "", now, withFx);
         }
 
         // ---------------------------------------------------------------- 拖拽
@@ -370,27 +428,34 @@ namespace SmartDesktopPet
             _dragDx = _dragDx * 0.5 + dx * 0.5;
         }
 
-        public void OnDragEnd()
+        /// <summary>结束拖拽；若没移动且点在角色身上则返回 true，交给调用方区分单击/双击。</summary>
+        public bool OnDragEnd()
         {
-            if (!_dragging) return;
+            if (!_dragging) return false;
             _dragging = false;
-            if (_dragMoved) _landStart = Now;
-            else if (_dragOnPet) OnPetClicked();
+            if (_dragMoved)
+            {
+                _landStart = Now;
+                return false;
+            }
+            return _dragOnPet;
         }
 
         // ---------------------------------------------------------------- 内部：动作
         private void StartEmotionAction(string expr, double now)
         {
+            _lastEmotionActionExpr = expr;
+            _lastEmotionActionAt = now;
             switch (expr)
             {
                 case "happy":
-                    PlayAction("cheer", 2.0, "overlay_happy", now);
+                    PlayAction("cheer", 2.0, "overlay_happy", now, withFx: true);
                     break;
                 case "angry":
-                    PlayAction("hips", 2.0, "overlay_angry", now);
+                    PlayAction("hips", 2.0, "overlay_angry", now, withFx: true);
                     break;
                 case "shy":
-                    PlayAction("heart", 2.3, "overlay_shy", now);
+                    PlayAction("heart", 2.3, "overlay_shy", now, withFx: true);
                     break;
                 case "surprise":
                     _mode = ""; _modeIsAction = true; _modeStart = now; _modeDur = 0.95; _actionOverlay = "";
@@ -410,7 +475,7 @@ namespace SmartDesktopPet
             }
         }
 
-        private void PlayAction(string mode, double dur, string overlay, double now)
+        private void PlayAction(string mode, double dur, string overlay, double now, bool withFx = true)
         {
             _mode = mode;
             _modeIsAction = true;
@@ -418,7 +483,9 @@ namespace SmartDesktopPet
             _modeDur = dur;
             _actionOverlay = overlay;
             _thinking = false;
-            PlayFx(mode, now);
+            _thinkEnterAt = -1;
+            if (withFx) PlayFx(mode, now);
+            else ClearFx();
             if (mode == "wave")
             {
                 _waveFrame = 0;
@@ -478,6 +545,25 @@ namespace SmartDesktopPet
             double dt = Math.Clamp(now - _lastTick, 0.0, 0.05);
             _lastTick = now;
 
+            // 0) 延迟动作（启动招呼 / 换装问好）与延迟进入思考
+            if (_pendingAt >= 0 && now >= _pendingAt && !_dipping && !_fading)
+            {
+                string pm = _pendingMode;
+                double pd = _pendingDur;
+                bool pf = _pendingWithFx;
+                _pendingAt = -1;
+                _pendingMode = "";
+                if (!string.IsNullOrEmpty(pm) && !_thinking && !_dragging)
+                    PlayAction(pm, pd, "", now, pf);
+            }
+            if (_thinking && _thinkEnterAt >= 0 && now >= _thinkEnterAt && !_dipping)
+            {
+                _thinkEnterAt = -1;
+                _mode = "think"; _modeIsAction = false; _modeDur = 0; _modeStart = now; _actionOverlay = "";
+                PlayFx("think", now);
+                StartDip("pose_think", "", now);
+            }
+
             // 1) 挥手双帧：每 280ms 在 pose_wave_1 / pose_wave_2 间切换（110ms 交叉淡入）
             if (_mode == "wave" && !_dipping && now >= _waveNextToggle)
             {
@@ -520,20 +606,25 @@ namespace SmartDesktopPet
                 _actionOverlay = "";
                 ClearFx();
                 Show(_expr, "", FadeExpr, now);
-                _nextIdleAt = now + 8.0 + _rng.NextDouble() * 7.0;
+                _nextIdleAt = now + IdleAfterActionMin + _rng.NextDouble() * IdleAfterActionSpan;
             }
 
             // 4) 长时间思考（等 AI 回复）时循环弹「?」
             if (_mode == "think" && !_modeIsAction && _fxTag == "think" && now - _fxStart > 1.6)
                 PlayFx("think", now);
 
-            // 5) 待机小动作：普通表情空闲 9~16 秒，偶尔托腮发呆 / 叉腰站一会儿
-            if (_mode == "" && !_modeIsAction && !_dipping && !_thinking && !_dragging && _expr == "normal"
+            // 5) 待机小动作：普通表情空闲 28~50 秒，偶尔托腮 / 叉腰 / 轻问好（纯姿势不带怒气青筋或问号特效）
+            if (_mode == "" && !_modeIsAction && !_dipping && !_thinking && !_dragging && _pendingAt < 0 && _expr == "normal"
                 && _curFrame == "normal" && !_fading && now >= _nextIdleAt)
             {
-                string idle = _rng.NextDouble() < 0.5 ? "think" : "hips";
-                PlayAction(idle, 2.4, "", now);
-                _nextIdleAt = now + 14.0 + _rng.NextDouble() * 10.0;
+                string[] idlePool = { "think", "hips", "greet" };
+                int idx = _rng.Next(idlePool.Length);
+                if (idlePool[idx] == _lastIdleAction)
+                    idx = (idx + 1 + _rng.Next(idlePool.Length - 1)) % idlePool.Length;
+                string idle = idlePool[idx];
+                _lastIdleAction = idle;
+                PlayAction(idle, 2.4, "", now, withFx: false);
+                _nextIdleAt = now + IdleMin + _rng.NextDouble() * IdleSpan;
             }
 
             // 6) 交叉淡入进度

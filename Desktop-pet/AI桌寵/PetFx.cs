@@ -32,9 +32,18 @@ namespace SmartDesktopPet
             public double X, Y, Vx, Vy, Size, Life, Age, Ang, Len;
         }
 
+        private sealed class FloatingBadge
+        {
+            public FrameworkElement El = null!;
+            public TranslateTransform Move = null!;
+            public ScaleTransform Scale = null!;
+            public double StartX, StartY, Age, Life;
+        }
+
         private readonly Canvas _canvas;
         private readonly Random _rng = new Random();
         private readonly List<Particle> _particles = new();
+        private readonly List<FloatingBadge> _badges = new();
 
         private readonly Rectangle _flash;
         private readonly GradientStop _flashStop0;
@@ -106,6 +115,101 @@ namespace SmartDesktopPet
             _tag = "";
             ClearParticles();
             HideStatics();
+        }
+
+        /// <summary>在角色旁飄出好感度變化提示（例如 +2 ♥ 或 -2 💔）</summary>
+        public void ShowFavorPopup(int delta, string? label = null)
+        {
+            string text = !string.IsNullOrWhiteSpace(label)
+                ? label
+                : delta > 0
+                    ? $"+{delta} ♥"
+                    : delta < 0
+                        ? $"{delta} 💔"
+                        : "±0";
+
+            bool positive = delta > 0;
+            bool negative = delta < 0;
+
+            Color bgColor = positive
+                ? Color.FromArgb(0xEC, 0xFF, 0xF0, 0xF6)
+                : negative
+                    ? Color.FromArgb(0xEC, 0xFE, 0xE2, 0xE2)
+                    : Color.FromArgb(0xEC, 0xF3, 0xF4, 0xF6);
+            Color borderColor = positive
+                ? Color.FromRgb(0xEC, 0x48, 0x99)
+                : negative
+                    ? Color.FromRgb(0xEF, 0x44, 0x44)
+                    : Color.FromRgb(0x9C, 0xA3, 0xAF);
+            Color fgColor = positive
+                ? Color.FromRgb(0xBE, 0x18, 0x5D)
+                : negative
+                    ? Color.FromRgb(0xB9, 0x1C, 0x1C)
+                    : Color.FromRgb(0x4B, 0x55, 0x63);
+
+            var border = new Border
+            {
+                Background = new SolidColorBrush(bgColor),
+                BorderBrush = new SolidColorBrush(borderColor),
+                BorderThickness = new Thickness(1.6),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(10, 4, 10, 4),
+                IsHitTestVisible = false,
+                Child = new TextBlock
+                {
+                    Text = text,
+                    FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI"),
+                    FontSize = 13,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(fgColor)
+                }
+            };
+
+            var move = new TranslateTransform();
+            var scale = new ScaleTransform(0.6, 0.6);
+            var tg = new TransformGroup();
+            tg.Children.Add(scale);
+            tg.Children.Add(move);
+            border.RenderTransformOrigin = new Point(0.5, 0.5);
+            border.RenderTransform = tg;
+
+            double startX = Mx(330 + (_rng.NextDouble() - 0.5) * 40);
+            double startY = My(165 + (_rng.NextDouble() - 0.5) * 20);
+            Canvas.SetLeft(border, startX);
+            Canvas.SetTop(border, startY);
+            _canvas.Children.Add(border);
+
+            _badges.Add(new FloatingBadge
+            {
+                El = border,
+                Move = move,
+                Scale = scale,
+                StartX = startX,
+                StartY = startY,
+                Age = 0,
+                Life = 1.65
+            });
+
+            if (positive)
+            {
+                for (int i = 0; i < Math.Min(6, 2 + delta); i++)
+                {
+                    AddParticle("heart", 262 + (_rng.NextDouble() - 0.5) * 140, 210 + (_rng.NextDouble() - 0.5) * 50,
+                        (_rng.NextDouble() - 0.5) * 24, -42 - _rng.NextDouble() * 32,
+                        9 + _rng.NextDouble() * 7, 0.95 + _rng.NextDouble() * 0.35,
+                        i % 2 == 0 ? Color.FromRgb(0xF4, 0x72, 0xB6) : Color.FromRgb(0xFB, 0x71, 0x85), 0, 0);
+                }
+            }
+            else if (negative)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    AddParticle("star", 262 + (_rng.NextDouble() - 0.5) * 100, 175 + (_rng.NextDouble() - 0.5) * 35,
+                        (_rng.NextDouble() - 0.5) * 65, -25 + _rng.NextDouble() * 20,
+                        7 + _rng.NextDouble() * 5, 0.65 + _rng.NextDouble() * 0.25,
+                        i % 2 == 0 ? Color.FromRgb(0xEF, 0x44, 0x44) : Color.FromRgb(0x64, 0x74, 0x8B), 0, 0);
+                }
+            }
         }
 
         public void Tick(double now, double dt)
@@ -202,6 +306,29 @@ namespace SmartDesktopPet
                     p.El.Data = new LineGeometry(new Point(c * r * 80, s * r * 80), new Point(c * (r * 80 + p.Len), s * (r * 80 + p.Len)));
                     SetParticleXf(p, K, 0, 0);
                 }
+            }
+
+            // 飄浮好感度提示動畫
+            for (int i = _badges.Count - 1; i >= 0; i--)
+            {
+                var b = _badges[i];
+                b.Age += dt;
+                if (b.Age >= b.Life)
+                {
+                    _canvas.Children.Remove(b.El);
+                    _badges.RemoveAt(i);
+                    continue;
+                }
+                double k = b.Age / b.Life;
+                double pop = b.Age < 0.16
+                    ? 0.6 + (b.Age / 0.16) * 0.55
+                    : b.Age < 0.28
+                        ? 1.15 - ((b.Age - 0.16) / 0.12) * 0.15
+                        : 1.0;
+                b.Scale.ScaleX = pop;
+                b.Scale.ScaleY = pop;
+                b.Move.Y = -48.0 * (1 - Math.Pow(1 - k, 2.2));
+                b.El.Opacity = k < 0.68 ? 1.0 : Math.Max(0, 1.0 - (k - 0.68) / 0.32);
             }
         }
 
